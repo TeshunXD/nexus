@@ -3,7 +3,7 @@
   "short_name": "Nexus",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0a0c11",
-  "theme_color": "#0a0c11",
+  "background_color": "#16171a",
+  "theme_color": "#16171a",
   "icons": [{ "src": "assets/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
 }

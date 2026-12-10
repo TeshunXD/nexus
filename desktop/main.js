@@ -19,11 +19,11 @@ let win;
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 980, minHeight: 620,
-    backgroundColor: '#0a0c11',
+    backgroundColor: '#16171a',
     title: 'Nexus',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: process.platform === 'darwin' ? true : { color: '#0a0c11', symbolColor: '#a4adbe', height: 56 },
+    titleBarOverlay: process.platform === 'darwin' ? true : { color: '#16171a', symbolColor: '#a4adbe', height: 56 },
     trafficLightPosition: { x: 16, y: 20 },
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false },
@@ -55,12 +55,16 @@ app.whenReady().then(() => {
   setupAutoUpdate();
 });
 
-// The UI loads the game catalog + downloads from your hosted site (config.json → remoteBase).
+// The UI loads the game catalog + downloads from your hosted site (config.json → remoteBases).
 // Make sure those responses are readable from app:// even if the host sends no CORS headers.
 function allowRemoteCatalog() {
-  let host;
-  try { host = new URL(JSON.parse(fs.readFileSync(path.join(APP_DIR, 'config.json'), 'utf8')).remoteBase).host; } catch { return; }
-  session.defaultSession.webRequest.onHeadersReceived({ urls: [`https://${host}/*`] }, (details, cb) => {
+  let hosts;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'config.json'), 'utf8'));
+    hosts = [].concat(cfg.remoteBases || cfg.remoteBase || []).map((u) => new URL(u).host);
+  } catch { return; }
+  if (!hosts.length) return;
+  session.defaultSession.webRequest.onHeadersReceived({ urls: hosts.map((h) => `https://${h}/*`) }, (details, cb) => {
     const headers = { ...details.responseHeaders };
     for (const k of Object.keys(headers)) if (k.toLowerCase() === 'access-control-allow-origin') delete headers[k];
     headers['Access-Control-Allow-Origin'] = ['*'];

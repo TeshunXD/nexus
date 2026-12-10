@@ -1,7 +1,7 @@
 {
   "name": "nexus",
   "productName": "Nexus",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Nexus \u2014 a Steam/Epic-style launcher for Scratch & TurboWarp games (web, Linux, Windows).",
   "main": "desktop/main.js",
   "author": "TeshunXD",
@@ -37,7 +37,11 @@
       "desktop/**",
       "app/**",
       "package.json",
-      "!app/**/*.map"
+      "!app/**/*.map",
+      "!app/games/**/*.sb3",
+      "!app/games/*/index.html",
+      "!app/games/**/*.{webm,mp4,mov}",
+      "!app/games/**/shot-*"
     ],
     "win": {
       "target": [

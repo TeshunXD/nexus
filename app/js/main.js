@@ -12,7 +12,7 @@ const I = {
   play: '<svg viewBox="0 0 24 24" class="fill"><path d="M7 4.5v15l13-7.5z"/></svg>',
   download: '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>',
   update: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>',
-  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -75,7 +75,7 @@ function actionButton(g, size = 'xl') {
     const pct = s.job.total ? Math.min(100, Math.round((s.job.received / s.job.total) * 100)) : 0;
     const label = s.job.state === 'queued' ? 'Queued' : s.job.state === 'downloading' ? `${pct}%` : s.job.state === 'verifying' ? 'Verifying' : 'Installing';
     return `<button class="btn ${size} progressbtn" data-job="${g.id}" data-action="goto" data-href="#/downloads" style="--p:${s.job.state === 'downloading' ? pct : 100}%">
-      <span class="pb-fill"></span><span class="pb-label">${s.job.kind === 'update' ? 'Updating' : 'Installing'} · ${label}</span></button>`;
+      <span class="pb-fill"></span><span class="pb-label">${s.job.kind === 'update' ? 'Updating' : 'Installing'} ${label}</span></button>`;
   }
   if (s.key === 'install') return `<button class="btn ${size} install" data-action="install" data-id="${g.id}">${I.download}Install</button>`;
   if (s.key === 'update') return `<button class="btn ${size} update" data-action="update" data-id="${g.id}">${I.update}Update</button>`;
@@ -171,7 +171,7 @@ function renderStore() {
     </section>` : ''}
 
     <section class="shelf">
-      <div class="shelf-head"><h2>All games</h2><span class="muted">${games.length} title${games.length === 1 ? '' : 's'} · all free</span></div>
+      <div class="shelf-head"><h2>All games</h2><span class="muted">${games.length} game${games.length === 1 ? '' : 's'}</span></div>
       <div class="grid">${games.map(cardHTML).join('') || '<p class="muted">No games yet — add one with <code>npm run add-game</code>.</p>'}</div>
     </section>
 
@@ -180,9 +180,9 @@ function renderStore() {
       <div class="news">${recentlyUpdated.map((g) => g.changelog[0] ? `
         <a class="news-item" href="#/game/${g.id}">
           <img src="${esc(g.media.screenshots[0] || g.media.hero)}" alt="">
-          <div><div class="news-meta"><span>${esc(formatDate(g.changelog[0].date))}</span><b>${esc(g.title)} · v${esc(g.changelog[0].version)}</b></div>
+          <div><div class="news-meta"><b>${esc(g.title)}</b><span>Version ${esc(g.changelog[0].version)}</span><span>${esc(formatDate(g.changelog[0].date))}</span></div>
           <h4>${esc(g.changelog[0].title || 'Patch notes')}</h4>
-          <p>${esc((g.changelog[0].notes || []).slice(0, 2).join(' · '))}</p></div>
+          <p>${esc((g.changelog[0].notes || []).slice(0, 2).join('. '))}</p></div>
         </a>` : '').join('')}</div>
     </section>
   </div>`;
@@ -199,7 +199,7 @@ function paintHero(feat) {
     <div class="feat-shade"></div>
     <div class="feat-copy">
       ${g.media.logo ? `<img class="feat-logo" src="${esc(g.media.logo)}" alt="${esc(g.title)}">` : `<h1>${esc(g.title)}</h1>`}
-      <div class="feat-kicker">${inst.isInstalled(g.id) ? 'In your library' : 'Free to play'} · v${esc(g.version)}</div>
+      <div class="feat-kicker"><span class="pill">${inst.isInstalled(g.id) ? 'In your library' : 'Free'}</span><span class="pill">Version ${esc(g.version)}</span></div>
       <p>${esc(g.tagline)}</p>
       <div class="feat-actions">${actionButton(g, 'lg')}<a class="btn lg glass" href="#/game/${g.id}">${I.info}Details</a></div>
     </div>`;
@@ -272,8 +272,8 @@ function renderGamePage(id) {
           <dl class="facts">
             <div><dt>Developer</dt><dd>${esc(g.developer)}</dd></div>
             <div><dt>Release date</dt><dd>${esc(formatDate(g.releaseDate))}</dd></div>
-            <div><dt>Latest version</dt><dd>v${esc(g.version)}</dd></div>
-            ${inst.isInstalled(id) ? `<div><dt>Installed</dt><dd>v${esc(inst.installedVersion(id))}</dd></div>` : ''}
+            <div><dt>Latest version</dt><dd>${esc(g.version)}</dd></div>
+            ${inst.isInstalled(id) ? `<div><dt>Installed</dt><dd>${esc(inst.installedVersion(id))}</dd></div>` : ''}
             <div><dt>Download size</dt><dd>${formatBytes(g.size)}</dd></div>
             <div><dt>Made with</dt><dd>${esc(g.engine || (g.source.type === 'html' ? 'TurboWarp Packager' : 'Scratch / TurboWarp'))}</dd></div>
             ${st.playtime ? `<div><dt>Your play time</dt><dd>${formatDuration(st.playtime)}</dd></div>` : ''}
@@ -305,7 +305,7 @@ function changelogHTML(g, limit = 99) {
   const installed = inst.installedVersion(g.id);
   return `<section class="block"><h3>Patch notes</h3><div class="changelog">${g.changelog.slice(0, limit).map((c) => `
     <article class="cl-item">
-      <div class="cl-head"><span class="cl-ver">v${esc(c.version)}</span>${c.version === installed ? '<span class="pill">Installed</span>' : ''}<span class="muted">${esc(formatDate(c.date))}</span></div>
+      <div class="cl-head"><span class="cl-ver">Version ${esc(c.version)}</span>${c.version === installed ? '<span class="pill">Installed</span>' : ''}<span class="muted">${esc(formatDate(c.date))}</span></div>
       ${c.title ? `<h4>${esc(c.title)}</h4>` : ''}
       <ul>${(c.notes || []).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
     </article>`).join('')}</div></section>`;
@@ -362,7 +362,7 @@ function libraryDetail(g) {
     <div class="ld-bar">
       ${actionButton(g, 'xl')}
       <div class="ld-stats">
-        <div class="ld-stat">${I.box}<div><b>Version</b><span>${m ? `v${esc(m.version)}` : `v${esc(g.version)}`}${inst.hasUpdate(g.id) ? ` → v${esc(g.version)}` : ''}</span></div></div>
+        <div class="ld-stat">${I.box}<div><b>Version</b><span>${esc(m ? m.version : g.version)}${inst.hasUpdate(g.id) ? ` → ${esc(g.version)}` : ''}</span></div></div>
         <div class="ld-stat">${I.cal}<div><b>Last played</b><span>${timeAgo(st.lastPlayed)}</span></div></div>
         <div class="ld-stat">${I.clock}<div><b>Play time</b><span>${formatDuration(st.playtime)}</span></div></div>
         <div class="ld-stat">${I.disk}<div><b>${m ? 'On disk' : 'Download'}</b><span>${formatBytes(m?.size || g.size)}</span></div></div>
@@ -416,7 +416,7 @@ function libTabBody(g) {
       <div class="shots">${g.media.screenshots.map((s) => `<img src="${esc(s)}" alt="" loading="lazy">`).join('')}</div></section>`;
   const latest = g.changelog[0];
   return `
-    ${inst.hasUpdate(g.id) && latest ? `<div class="callout green">${I.update}<div><b>Update v${esc(g.version)} is ready</b><span>${esc(latest.title || '')}</span></div><button class="btn sm update" data-action="update" data-id="${g.id}">Update now</button></div>` : ''}
+    ${inst.hasUpdate(g.id) && latest ? `<div class="callout green">${I.update}<div><b>Version ${esc(g.version)} is ready to install</b><span>${esc(latest.title || '')}</span></div><button class="btn sm update" data-action="update" data-id="${g.id}">Update now</button></div>` : ''}
     ${g.media.screenshots.length ? `<section class="block"><h3>Screenshots</h3><div class="shots">${g.media.screenshots.slice(0, 3).map((s) => `<img src="${esc(s)}" alt="" loading="lazy">`).join('')}</div></section>` : ''}
     <section class="block"><h3>About</h3><div class="rich">${richText(g.description)}</div></section>
     ${latest ? `<section class="block"><h3>Latest news</h3>${changelogHTML(g, 1).replace('<section class="block"><h3>Patch notes</h3>', '').replace(/<\/section>$/, '')}</section>` : ''}`;
@@ -435,9 +435,9 @@ function renderDownloads() {
       <img class="dl-art" src="${esc(g?.media.capsule || '')}" alt="">
       <div class="dl-info">
         <div class="dl-title">${esc(j.title)}</div>
-        <div class="dl-sub">${j.kind === 'update' ? `Update v${esc(j.fromVersion)} → v${esc(j.version)}` : `Install v${esc(j.version)}`}</div>
+        <div class="dl-sub">${j.kind === 'update' ? `Update ${esc(j.fromVersion)} → ${esc(j.version)}` : `Install version ${esc(j.version)}`}</div>
         ${big ? `<div class="bar lg"><i data-jobbar="${j.id}" style="width:${j.state === 'downloading' ? pct.toFixed(1) : 100}%"></i></div>
-        <div class="dl-sub mono" data-jobtext="${j.id}">${j.state === 'downloading' ? `${formatBytes(j.received)} / ${formatBytes(j.total)} · ${formatBytes(j.speed)}/s` : j.state === 'verifying' ? 'Verifying files…' : 'Installing…'}</div>` : ''}
+        <div class="dl-sub mono" data-jobtext="${j.id}">${j.state === 'downloading' ? `${formatBytes(j.received)} of ${formatBytes(j.total)}, ${formatBytes(j.speed)}/s` : j.state === 'verifying' ? 'Verifying files…' : 'Installing…'}</div>` : ''}
       </div>
       <div class="dl-actions">
         ${!big ? `<button class="icon-btn" data-action="top" data-id="${j.id}" title="Move to top">${I.up}</button>` : ''}
@@ -454,14 +454,14 @@ function renderDownloads() {
     ${ups.length ? `<section class="block"><h3>Updates available</h3>${ups.map((g) => `
       <div class="dl-row" style="--accent:${esc(g.accent)}">
         <img class="dl-art" src="${esc(g.media.capsule)}" alt="">
-        <div class="dl-info"><div class="dl-title">${esc(g.title)}</div><div class="dl-sub">v${esc(inst.installedVersion(g.id))} → v${esc(g.version)} · ${esc(g.changelog[0]?.title || '')}</div></div>
+        <div class="dl-info"><div class="dl-title">${esc(g.title)}</div><div class="dl-sub">Version ${esc(inst.installedVersion(g.id))} to ${esc(g.version)}${g.changelog[0]?.title ? `: ${esc(g.changelog[0].title)}` : ''}</div></div>
         <div class="dl-actions"><button class="btn sm update" data-action="update" data-id="${g.id}">Update</button></div>
       </div>`).join('')}</section>` : ''}
     ${inst.history.length ? `<section class="block"><h3>Completed</h3>${inst.history.map((j) => {
       const g = getGame(j.id);
       return `<div class="dl-row done">
         <img class="dl-art" src="${esc(g?.media.capsule || '')}" alt="">
-        <div class="dl-info"><div class="dl-title">${esc(j.title)}</div><div class="dl-sub ${j.state === 'error' ? 'err' : ''}">${j.state === 'done' ? `${j.kind === 'update' ? 'Updated to' : 'Installed'} v${esc(j.version)} · ${timeAgo(j.finishedAt)}` : esc(j.error || j.state)}</div></div>
+        <div class="dl-info"><div class="dl-title">${esc(j.title)}</div><div class="dl-sub ${j.state === 'error' ? 'err' : ''}">${j.state === 'done' ? `${j.kind === 'update' ? 'Updated to version' : 'Installed version'} ${esc(j.version)}, ${timeAgo(j.finishedAt).toLowerCase()}` : esc(j.error || j.state)}</div></div>
         <div class="dl-actions">${j.state === 'done' && inst.isInstalled(j.id) ? `<button class="btn sm play" data-action="play" data-id="${j.id}">${I.play}Play</button>` : j.state !== 'done' ? `<button class="btn sm" data-action="install" data-id="${j.id}">Retry</button>` : ''}</div>
       </div>`;
     }).join('')}</section>` : ''}
@@ -496,17 +496,17 @@ async function renderSettings() {
       ${toggle('reduceMotion', 'Reduce motion', 'Stops the store carousel from rotating automatically.')}
     </section>
     <section class="block"><h3>About</h3>
-      <div class="setting"><div><b>${esc(catalog.config.name)}</b><span id="about-line">${window.txd ? 'Desktop app' : 'Web version'} · catalog: ${catalog.catalogOrigin === 'remote' ? 'online' : 'bundled'}</span></div>
+      <div class="setting"><div><b>${esc(catalog.config.name)}</b><span id="about-line">${window.txd ? 'Desktop app' : 'Web version'}. Game list: ${catalog.catalogOrigin === 'remote' ? 'online' : 'built in'}.</span></div>
         ${window.txd ? '<button class="btn ghost" data-action="appupdate">Check for launcher update</button>' : ''}</div>
       <div class="setting"><div><b>Reset launcher</b><span>Uninstalls every game and clears play time, favorites and settings.</span></div><button class="btn danger" data-action="reset">Reset…</button></div>
     </section>
   </div>`;
   const u = await store.usage();
   const el = $('#storage-info');
-  if (el) el.textContent = `${formatBytes(u.total)} used by ${installs.size} game${installs.size === 1 ? '' : 's'} · ${u.location}`;
+  if (el) el.textContent = `${formatBytes(u.total)} used by ${installs.size} game${installs.size === 1 ? '' : 's'} in ${u.location}`;
   if (window.txd) {
     const v = await window.txd.appVersion();
-    const al = $('#about-line'); if (al) al.textContent = `Desktop app v${v} · catalog: ${catalog.catalogOrigin === 'remote' ? 'online' : 'bundled'}`;
+    const al = $('#about-line'); if (al) al.textContent = `Desktop app, version ${v}. Game list: ${catalog.catalogOrigin === 'remote' ? 'online' : 'built in'}.`;
   }
 }
 
@@ -601,7 +601,7 @@ async function checkForUpdates({ manual = false, id = null } = {}) {
   const fresh = ups.filter((g) => before.get(g.id) !== g.version || manual);
   if (state.get().settings.autoUpdate) ups.forEach((g) => inst.enqueue(g.id, 'update'));
   if (fresh.length && (manual || state.get().settings.notifyUpdates)) {
-    toast(`<b>${fresh.length === 1 ? esc(fresh[0].title) + ' has an update' : fresh.length + ' updates available'}</b><br>${fresh.length === 1 ? 'v' + esc(fresh[0].version) + ' · ' + esc(fresh[0].changelog[0]?.title || '') : ''}`,
+    toast(`<b>${fresh.length === 1 ? esc(fresh[0].title) + ' has an update' : fresh.length + ' updates available'}</b><br>${fresh.length === 1 ? 'Version ' + esc(fresh[0].version) + (fresh[0].changelog[0]?.title ? ': ' + esc(fresh[0].changelog[0].title) : '') : ''}`,
       { kind: 'ok', icon: I.update, action: state.get().settings.autoUpdate ? null : { label: 'Update', run: () => fresh.forEach((g) => inst.enqueue(g.id, 'update')) } });
   } else if (manual) {
     toast(id ? `<b>${esc(getGame(id).title)}</b> is up to date` : '<b>Everything is up to date</b>', { icon: I.check });
@@ -616,14 +616,14 @@ inst.events.on('progress', (j) => {
   const pct = j.total ? Math.min(100, (j.received / j.total) * 100) : 0;
   $$(`[data-job="${j.id}"]`).forEach((el) => {
     el.style.setProperty('--p', `${pct}%`);
-    el.querySelector('.pb-label').textContent = `${j.kind === 'update' ? 'Updating' : 'Installing'} · ${Math.round(pct)}%`;
+    el.querySelector('.pb-label').textContent = `${j.kind === 'update' ? 'Updating' : 'Installing'} ${Math.round(pct)}%`;
   });
   $$(`[data-jobbar="${j.id}"]`).forEach((el) => { el.style.width = `${pct.toFixed(1)}%`; });
-  $$(`[data-jobtext="${j.id}"]`).forEach((el) => { el.textContent = `${formatBytes(j.received)} / ${formatBytes(j.total)} · ${formatBytes(j.speed)}/s`; });
+  $$(`[data-jobtext="${j.id}"]`).forEach((el) => { el.textContent = `${formatBytes(j.received)} of ${formatBytes(j.total)}, ${formatBytes(j.speed)}/s`; });
   renderChrome();
 });
 inst.events.on('installed', (j) => toast(`<b>${esc(j.title)}</b> is ready to play`, { kind: 'ok', icon: I.check, action: { label: 'Play', run: () => doPlay(j.id) } }));
-inst.events.on('updated', (j) => toast(`<b>${esc(j.title)}</b> updated to v${esc(j.version)}`, { kind: 'ok', icon: I.update }));
+inst.events.on('updated', (j) => toast(`<b>${esc(j.title)}</b> updated to version ${esc(j.version)}`, { kind: 'ok', icon: I.update }));
 inst.events.on('failed', (j) => j.state === 'error' && toast(`<b>${esc(j.title)}</b> failed: ${esc(j.error)}`, { kind: 'error' }));
 
 (async function boot() {

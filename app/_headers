@@ -1,0 +1,11 @@
+# Cloudflare Pages headers (ignored by GitHub Pages).
+# Lets the desktop app read the game list and download games from this site.
+/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+
+# Always check for new versions of the game list and game files.
+/games/*
+  Cache-Control: no-cache
+/config.json
+  Cache-Control: no-cache

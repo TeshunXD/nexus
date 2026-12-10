@@ -1,5 +1,5 @@
 // Loads the game catalog (games/index.json + each games/<id>/game.json).
-// In the desktop app, the catalog is pulled from `remoteBase` (your hosted site) so new games
+// In the desktop app, the catalog is pulled from `remoteBases` (your hosted site) so new games
 // and updates show up without reinstalling the .exe. Falls back to the bundled copy offline.
 import { compareVersions } from './util.js';
 
@@ -41,12 +41,17 @@ async function loadFrom(base) {
 export async function loadCatalog() {
   const isDesktop = !!window.txd;
   let result;
-  if (isDesktop && config.remoteBase) {
-    try {
-      result = await loadFrom(config.remoteBase);
-      catalogOrigin = 'remote';
-    } catch (e) {
-      console.warn('Remote catalog unavailable, using bundled catalog', e);
+  // Desktop app: use the newest catalog from the website (first mirror that answers).
+  const mirrors = [].concat(config.remoteBases || config.remoteBase || []);
+  if (isDesktop) {
+    for (const base of mirrors) {
+      try {
+        result = await loadFrom(base);
+        catalogOrigin = 'remote';
+        break;
+      } catch (e) {
+        console.warn('Catalog mirror unavailable:', base, e.message);
+      }
     }
   }
   if (!result) {
