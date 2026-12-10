@@ -163,3 +163,28 @@ export const removeFriend = (userId) => friendAction(`friends/${userId}`, { meth
 export const friendsWhoPlay = (gameId) => friends.friends.filter((f) => f.playing === gameId || f.games?.some((g) => g.gameId === gameId));
 export const pendingCount = () => friends.incoming.length;
 export const onlineCount = () => friends.friends.filter((f) => f.online).length;
+
+// ---------------------------------------------------------------- community helpers
+export { api };
+export const mediaUrl = (path) => (apiBase ? new URL(path, apiBase).href : '');
+// Public link to a page of the website (for sharing clips and posts).
+export const shareUrl = (hash) => `${apiBase ? new URL('../', apiBase).href : location.href.split('#')[0]}${hash}`;
+
+// PUT a file with upload progress (fetch can't report upload progress).
+export function upload(path, blob, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', new URL(path, apiBase));
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new ApiError(xhr.status, data.error || `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'The upload was interrupted. Check your connection and try again.'));
+    xhr.send(blob);
+  });
+}

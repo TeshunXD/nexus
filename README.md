@@ -29,6 +29,12 @@ npm start
 ```
 This opens the desktop app.
 
+## Clips, Studio and Community
+
+- **While playing:** press **F8** to save the last 30 seconds (instant replay; the length is in Settings), or **F9** to start and stop a recording. The scissors and record buttons in the game bar do the same. Clips include the game's sound.
+- **Studio** (sidebar): every clip is saved on your device. Open one to trim it (drag the yellow handles, or press I and O), rename it, pick a thumbnail, download it as a video, or share it. You can also import a WebM or MP4 file.
+- **Community** (sidebar): shared clips and discussion posts, newest or most liked, from everyone or just friends, and filtered by game. Each game has a community hub. Signed-in players can like, comment and post. Shared clips can be up to 80 MB and 5 minutes long, and can be public or unlisted (link only).
+
 ## Add your own game
 
 1. In TurboWarp or Scratch, use **File → Save to your computer** to get a `.sb3` file.
@@ -87,16 +93,20 @@ Sign-in, friends, online status and synced play time run on Cloudflare (free pla
    - Build command: leave empty
    - Build output directory: `app`
 2. Go to **Storage & Databases → D1 → Create database** and name it `nexus`.
-3. Open the Pages project, then **Settings → Bindings → Add → D1 database**. Variable name `DB`, database `nexus`. Save, then **Deployments → Retry deployment** on the latest one.
+3. Open the Pages project, then **Settings → Bindings**:
+   - **Add → D1 database**: variable name `DB`, database `nexus` (accounts, friends, posts, comments).
+   - **Add → R2 bucket**: variable name `CLIPS`, bucket `nexus-clips` (shared video clips).
+
+   Save, then **Deployments → Retry deployment** on the latest one.
 4. Open `https://<your-project>.pages.dev/api/health`. It should say `"ok":true`.
 5. For the desktop app, add `https://<your-project>.pages.dev/` to `remoteBases` in `app/config.json` (or set `apiBase` to `https://<your-project>.pages.dev/api/`).
 
-The tables are created automatically on the first request. The server code is `functions/api/[[path]].js`. Passwords are stored as salted PBKDF2 hashes, and 8 wrong passwords lock an account for 10 minutes.
+The tables are created automatically on the first request. Without the `CLIPS` bucket everything else works, but sharing clips shows a "not set up" message. The server code is `functions/api/[[path]].js`. Passwords are stored as salted PBKDF2 hashes, and 8 wrong passwords lock an account for 10 minutes.
 
 To try it locally (needs `npx wrangler`):
 
 ```bash
-npx wrangler pages dev app --d1 DB=nexus-local
+npx wrangler pages dev app --d1 DB=nexus-local --r2 CLIPS=nexus-clips
 ```
 
 ### Desktop apps (Linux + Windows)
@@ -149,7 +159,7 @@ app/                 the launcher UI (static site, no build step)
   player.html        runs Scratch projects (TurboWarp scaffolding)
   games/index.json   which games exist + which are featured
   games/<id>/        one folder per game
-functions/api/       accounts + friends API (Cloudflare Pages Functions + D1)
+functions/api/       accounts, friends and community API (Cloudflare Pages Functions + D1 + R2)
 desktop/             Electron shell (main.js, preload.js)
 tools/               add-game, release, catalog check, local server
 tools/demos/         generators for the 3 demo games, art and trailers

@@ -17,6 +17,16 @@
 //   POST   /api/friends/accept  { userId }
 //   POST   /api/friends/decline { userId }
 //   DELETE /api/friends/:userId                          (remove friend or cancel request)
+//
+// Community (clips need an R2 bucket bound as `CLIPS`)
+//   GET    /api/community/feed?type=clips|posts&sort=new|top&game=&user=&scope=all|friends&page=
+//   POST   /api/clips             { title, description?, gameId?, duration, size, mime, visibility }
+//   PUT    /api/clips/:id/video   (raw video body)       PUT /api/clips/:id/thumb (raw jpeg body)
+//   GET    /api/clips/:id         GET /api/clips/:id/video (Range)   GET /api/clips/:id/thumb
+//   POST   /api/clips/:id/view    DELETE /api/clips/:id
+//   POST   /api/posts { title, body, gameId? }   GET /api/posts/:id   DELETE /api/posts/:id
+//   POST   /api/like { type: clip|post, id }     (toggle)
+//   GET    /api/comments?type=&id=   POST /api/comments { type, id, body }   DELETE /api/comments/:id
 
 const SESSION_DAYS = 60;
 const ONLINE_WINDOW = 3 * 60 * 1000; // seen in the last 3 minutes = online
@@ -54,6 +64,52 @@ const SCHEMA = [
     PRIMARY KEY (user_a, user_b)
   )`,
   `CREATE INDEX IF NOT EXISTS friendships_b ON friendships(user_b)`,
+  `CREATE TABLE IF NOT EXISTS clips (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    game_id TEXT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    duration REAL NOT NULL DEFAULT 0,
+    size INTEGER NOT NULL DEFAULT 0,
+    mime TEXT NOT NULL DEFAULT 'video/webm',
+    visibility TEXT NOT NULL DEFAULT 'public',
+    status TEXT NOT NULL DEFAULT 'uploading',
+    has_thumb INTEGER NOT NULL DEFAULT 0,
+    views INTEGER NOT NULL DEFAULT 0,
+    likes INTEGER NOT NULL DEFAULT 0,
+    comments INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS clips_feed ON clips(status, visibility, created_at)`,
+  `CREATE INDEX IF NOT EXISTS clips_user ON clips(user_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS posts (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    game_id TEXT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    likes INTEGER NOT NULL DEFAULT 0,
+    comments INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS posts_feed ON posts(created_at)`,
+  `CREATE TABLE IF NOT EXISTS likes (
+    user_id INTEGER NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, target_type, target_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS comments_target ON comments(target_type, target_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS playstats (
     user_id INTEGER NOT NULL,
     game_id TEXT NOT NULL,
@@ -329,6 +385,303 @@ route('DELETE', 'friends/:userId', async ({ request, db, params }) => {
   return json({ relationship: 'none' });
 });
 
+// ---------------------------------------------------------------- community
+const MAX_CLIP_BYTES = 80 * 1024 * 1024;
+const MAX_CLIP_SECONDS = 300;
+const MAX_THUMB_BYTES = 400 * 1024;
+const PAGE = 24;
+const GAME_ID = /^[a-z0-9][a-z0-9-_]{0,63}$/i;
+const VIDEO_TYPES = ['video/webm', 'video/mp4'];
+const cleanGame = (g) => (g && GAME_ID.test(g) ? g : null);
+const cleanBlock = (s, max) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+
+function author(r) {
+  return { id: r.user_id, username: r.a_username, displayName: r.a_display_name, avatarColor: r.a_avatar_color };
+}
+function clipOut(r) {
+  return {
+    type: 'clip', id: r.id, title: r.title, description: r.description, gameId: r.game_id, duration: r.duration, size: r.size,
+    mime: r.mime, visibility: r.visibility, hasThumb: !!r.has_thumb, views: r.views, likes: r.likes, comments: r.comments,
+    createdAt: r.created_at, liked: !!r.liked, author: author(r),
+  };
+}
+function postOut(r, full = false) {
+  return {
+    type: 'post', id: r.id, title: r.title, body: full ? r.body : r.body.slice(0, 280), gameId: r.game_id,
+    likes: r.likes, comments: r.comments, createdAt: r.created_at, liked: !!r.liked, author: author(r),
+  };
+}
+const AUTHOR_COLS = 'u.username AS a_username, u.display_name AS a_display_name, u.avatar_color AS a_avatar_color';
+
+async function rateLimit(db, sql, binds, max, message) {
+  const { n } = await db.prepare(sql).bind(...binds).first();
+  if (n >= max) throw new HttpError(429, message);
+}
+function needBucket(env) {
+  if (!env.CLIPS) throw new HttpError(503, 'Clip uploads aren’t set up on this server yet. Bind an R2 bucket named CLIPS.');
+  return env.CLIPS;
+}
+
+route('GET', 'community/feed', async ({ request, db, url }) => {
+  const me = await currentUser(request, db, false);
+  const type = url.searchParams.get('type') === 'posts' ? 'posts' : 'clips';
+  const sort = url.searchParams.get('sort') === 'top' ? 'top' : 'new';
+  const game = cleanGame(url.searchParams.get('game'));
+  const username = url.searchParams.get('user');
+  const scope = url.searchParams.get('scope');
+  const page = Math.max(0, Math.min(200, parseInt(url.searchParams.get('page') || '0', 10) || 0));
+  const where = [], binds = [me ? me.id : -1];
+  if (type === 'clips') where.push(`t.status = 'ready'`);
+  if (game) { where.push('t.game_id = ?'); binds.push(game); }
+  let owner = false;
+  if (username) {
+    const u = await db.prepare('SELECT id FROM users WHERE username = ?').bind(username).first();
+    if (!u) return json({ items: [], more: false });
+    where.push('t.user_id = ?'); binds.push(u.id);
+    owner = me && me.id === u.id;
+  }
+  if (type === 'clips' && !owner) where.push(`t.visibility = 'public'`);
+  if (scope === 'friends') {
+    if (!me) throw new HttpError(401, 'Sign in to see what your friends posted.');
+    where.push(`t.user_id IN (SELECT CASE WHEN user_a = ?1 THEN user_b ELSE user_a END FROM friendships WHERE status = 'accepted' AND (user_a = ?1 OR user_b = ?1))`);
+  }
+  const order = sort === 'top'
+    ? (type === 'clips' ? 't.likes DESC, t.views DESC, t.created_at DESC' : 't.likes DESC, t.comments DESC, t.created_at DESC')
+    : 't.created_at DESC';
+  const kind = type === 'clips' ? 'clip' : 'post';
+  const sql = `SELECT t.*, ${AUTHOR_COLS}, (l.user_id IS NOT NULL) AS liked FROM ${type} t
+    JOIN users u ON u.id = t.user_id
+    LEFT JOIN likes l ON l.user_id = ?1 AND l.target_type = '${kind}' AND l.target_id = t.id
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+    ORDER BY ${order} LIMIT ${PAGE + 1} OFFSET ${page * PAGE}`;
+  const { results } = await db.prepare(sql).bind(...binds).all();
+  const items = results.slice(0, PAGE).map((r) => (type === 'clips' ? clipOut(r) : postOut(r)));
+  return json({ items, more: results.length > PAGE });
+});
+
+// --- clips
+route('POST', 'clips', async ({ request, db, env }) => {
+  const me = await currentUser(request, db);
+  needBucket(env);
+  const b = await body(request);
+  const title = cleanText(b.title, 80);
+  if (!title) throw new HttpError(400, 'Give your clip a title.');
+  const size = Math.floor(+b.size || 0);
+  if (size <= 0) throw new HttpError(400, 'The clip is empty.');
+  if (size > MAX_CLIP_BYTES) throw new HttpError(413, `Clips can be up to ${MAX_CLIP_BYTES / 1048576} MB. Trim it shorter and try again.`);
+  const duration = Math.max(0, +b.duration || 0);
+  if (duration > MAX_CLIP_SECONDS) throw new HttpError(413, `Clips can be up to ${MAX_CLIP_SECONDS / 60} minutes long.`);
+  const mime = VIDEO_TYPES.includes(String(b.mime).split(';')[0]) ? String(b.mime).split(';')[0] : null;
+  if (!mime) throw new HttpError(415, 'Upload a WebM or MP4 video.');
+  const now = Date.now();
+  await rateLimit(db, 'SELECT COUNT(*) AS n FROM clips WHERE user_id = ? AND created_at > ?', [me.id, now - 864e5], 30, 'You’ve uploaded a lot of clips today. Try again tomorrow.');
+  // forget this user's abandoned uploads
+  await db.prepare(`DELETE FROM clips WHERE user_id = ? AND status = 'uploading' AND created_at < ?`).bind(me.id, now - 3600e3).run();
+  const id = randomHex(6);
+  await db.prepare(`INSERT INTO clips (id, user_id, game_id, title, description, duration, size, mime, visibility, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, me.id, cleanGame(b.gameId), title, cleanBlock(b.description, 1000), duration, size, mime, b.visibility === 'unlisted' ? 'unlisted' : 'public', now).run();
+  return json({ id }, 201);
+});
+
+async function ownClip(request, db, id) {
+  const me = await currentUser(request, db);
+  const clip = await db.prepare('SELECT * FROM clips WHERE id = ?').bind(id).first();
+  if (!clip) throw new HttpError(404, 'That clip doesn’t exist.');
+  if (clip.user_id !== me.id) throw new HttpError(403, 'That isn’t your clip.');
+  return clip;
+}
+
+route('PUT', 'clips/:id/video', async ({ request, db, env, params }) => {
+  const bucket = needBucket(env);
+  const clip = await ownClip(request, db, params.id);
+  if (clip.status !== 'uploading') throw new HttpError(409, 'This clip was already uploaded.');
+  const len = +(request.headers.get('Content-Length') || 0);
+  if (len > MAX_CLIP_BYTES) throw new HttpError(413, 'That clip is too large.');
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength) throw new HttpError(400, 'The upload was empty.');
+  if (buf.byteLength > MAX_CLIP_BYTES) throw new HttpError(413, 'That clip is too large.');
+  await bucket.put(`clips/${clip.id}`, buf, { httpMetadata: { contentType: clip.mime } });
+  await db.prepare(`UPDATE clips SET status = 'ready', size = ? WHERE id = ?`).bind(buf.byteLength, clip.id).run();
+  return json({ ok: true, id: clip.id });
+});
+
+route('PUT', 'clips/:id/thumb', async ({ request, db, env, params }) => {
+  const bucket = needBucket(env);
+  const clip = await ownClip(request, db, params.id);
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > MAX_THUMB_BYTES) throw new HttpError(413, 'Thumbnails can be up to 400 KB.');
+  const head = new Uint8Array(buf.slice(0, 4));
+  const isJpeg = head[0] === 0xff && head[1] === 0xd8, isPng = head[0] === 0x89 && head[1] === 0x50, isWebp = head[0] === 0x52 && head[1] === 0x49;
+  if (!isJpeg && !isPng && !isWebp) throw new HttpError(415, 'Thumbnails must be JPEG, PNG or WebP.');
+  await bucket.put(`thumbs/${clip.id}`, buf, { httpMetadata: { contentType: isJpeg ? 'image/jpeg' : isPng ? 'image/png' : 'image/webp' } });
+  await db.prepare('UPDATE clips SET has_thumb = 1 WHERE id = ?').bind(clip.id).run();
+  return json({ ok: true });
+});
+
+async function serveObject(request, bucket, key) {
+  const range = (request.headers.get('Range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  let obj;
+  if (range && (range[1] || range[2])) {
+    const head = await bucket.head(key);
+    if (!head) return null;
+    const size = head.size;
+    let start, end;
+    if (range[1]) { start = +range[1]; end = range[2] ? Math.min(+range[2], size - 1) : size - 1; }
+    else { start = Math.max(0, size - +range[2]); end = size - 1; }
+    if (start >= size || start > end) {
+      return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}`, ...CORS } });
+    }
+    obj = await bucket.get(key, { range: { offset: start, length: end - start + 1 } });
+    if (!obj) return null;
+    return new Response(obj.body, { status: 206, headers: {
+      'Content-Type': head.httpMetadata?.contentType || 'application/octet-stream', 'Content-Length': String(end - start + 1),
+      'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', ...CORS,
+    } });
+  }
+  obj = await bucket.get(key);
+  if (!obj) return null;
+  return new Response(obj.body, { headers: {
+    'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Content-Length': String(obj.size),
+    'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', ...CORS,
+  } });
+}
+
+route('GET', 'clips/:id/video', async ({ request, env, params }) => {
+  const res = await serveObject(request, needBucket(env), `clips/${params.id}`);
+  if (!res) throw new HttpError(404, 'That clip doesn’t exist.');
+  return res;
+});
+route('GET', 'clips/:id/thumb', async ({ request, env, params }) => {
+  const res = await serveObject(request, needBucket(env), `thumbs/${params.id}`);
+  if (!res) throw new HttpError(404, 'No thumbnail.');
+  return res;
+});
+
+route('GET', 'clips/:id', async ({ request, db, params }) => {
+  const me = await currentUser(request, db, false);
+  const r = await db.prepare(`SELECT t.*, ${AUTHOR_COLS}, (l.user_id IS NOT NULL) AS liked FROM clips t JOIN users u ON u.id = t.user_id
+    LEFT JOIN likes l ON l.user_id = ? AND l.target_type = 'clip' AND l.target_id = t.id WHERE t.id = ?`).bind(me ? me.id : -1, params.id).first();
+  if (!r || (r.status !== 'ready' && (!me || me.id !== r.user_id))) throw new HttpError(404, 'That clip doesn’t exist or was deleted.');
+  return json({ clip: clipOut(r) });
+});
+
+route('POST', 'clips/:id/view', async ({ db, params }) => {
+  await db.prepare(`UPDATE clips SET views = views + 1 WHERE id = ? AND status = 'ready'`).bind(params.id).run();
+  return json({ ok: true });
+});
+
+async function deleteTarget(db, type, id) {
+  await db.batch([
+    db.prepare(`DELETE FROM ${type === 'clip' ? 'clips' : 'posts'} WHERE id = ?`).bind(id),
+    db.prepare('DELETE FROM likes WHERE target_type = ? AND target_id = ?').bind(type, id),
+    db.prepare('DELETE FROM comments WHERE target_type = ? AND target_id = ?').bind(type, id),
+  ]);
+}
+
+route('DELETE', 'clips/:id', async ({ request, db, env, params }) => {
+  const clip = await ownClip(request, db, params.id);
+  if (env.CLIPS) await env.CLIPS.delete([`clips/${clip.id}`, `thumbs/${clip.id}`]);
+  await deleteTarget(db, 'clip', clip.id);
+  return json({ ok: true });
+});
+
+// --- posts
+route('POST', 'posts', async ({ request, db }) => {
+  const me = await currentUser(request, db);
+  const b = await body(request);
+  const title = cleanText(b.title, 120);
+  const text = cleanBlock(b.body, 4000);
+  if (!title) throw new HttpError(400, 'Give your post a title.');
+  const now = Date.now();
+  await rateLimit(db, 'SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND created_at > ?', [me.id, now - 3600e3], 10, 'You’re posting very fast. Wait a bit and try again.');
+  const id = randomHex(6);
+  await db.prepare('INSERT INTO posts (id, user_id, game_id, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(id, me.id, cleanGame(b.gameId), title, text, now).run();
+  return json({ id }, 201);
+});
+
+route('GET', 'posts/:id', async ({ request, db, params }) => {
+  const me = await currentUser(request, db, false);
+  const r = await db.prepare(`SELECT t.*, ${AUTHOR_COLS}, (l.user_id IS NOT NULL) AS liked FROM posts t JOIN users u ON u.id = t.user_id
+    LEFT JOIN likes l ON l.user_id = ? AND l.target_type = 'post' AND l.target_id = t.id WHERE t.id = ?`).bind(me ? me.id : -1, params.id).first();
+  if (!r) throw new HttpError(404, 'That post doesn’t exist or was deleted.');
+  return json({ post: postOut(r, true) });
+});
+
+route('DELETE', 'posts/:id', async ({ request, db, params }) => {
+  const me = await currentUser(request, db);
+  const post = await db.prepare('SELECT user_id FROM posts WHERE id = ?').bind(params.id).first();
+  if (!post) throw new HttpError(404, 'That post doesn’t exist.');
+  if (post.user_id !== me.id) throw new HttpError(403, 'That isn’t your post.');
+  await deleteTarget(db, 'post', params.id);
+  return json({ ok: true });
+});
+
+// --- likes + comments (shared by clips and posts)
+async function target(db, type, id) {
+  if (type !== 'clip' && type !== 'post') throw new HttpError(400, 'Unknown item type.');
+  const t = await db.prepare(`SELECT id, user_id FROM ${type === 'clip' ? 'clips' : 'posts'} WHERE id = ?`).bind(String(id)).first();
+  if (!t) throw new HttpError(404, 'That item doesn’t exist anymore.');
+  return { ...t, table: type === 'clip' ? 'clips' : 'posts' };
+}
+
+route('POST', 'like', async ({ request, db }) => {
+  const me = await currentUser(request, db);
+  const b = await body(request);
+  const t = await target(db, b.type, b.id);
+  const had = await db.prepare('SELECT 1 FROM likes WHERE user_id = ? AND target_type = ? AND target_id = ?').bind(me.id, b.type, t.id).first();
+  if (had) {
+    await db.batch([
+      db.prepare('DELETE FROM likes WHERE user_id = ? AND target_type = ? AND target_id = ?').bind(me.id, b.type, t.id),
+      db.prepare(`UPDATE ${t.table} SET likes = MAX(0, likes - 1) WHERE id = ?`).bind(t.id),
+    ]);
+  } else {
+    await db.batch([
+      db.prepare('INSERT INTO likes (user_id, target_type, target_id, created_at) VALUES (?, ?, ?, ?)').bind(me.id, b.type, t.id, Date.now()),
+      db.prepare(`UPDATE ${t.table} SET likes = likes + 1 WHERE id = ?`).bind(t.id),
+    ]);
+  }
+  const { likes } = await db.prepare(`SELECT likes FROM ${t.table} WHERE id = ?`).bind(t.id).first();
+  return json({ liked: !had, likes });
+});
+
+route('GET', 'comments', async ({ request, db, url }) => {
+  const me = await currentUser(request, db, false);
+  const t = await target(db, url.searchParams.get('type'), url.searchParams.get('id'));
+  const { results } = await db.prepare(`SELECT c.*, ${AUTHOR_COLS} FROM comments c JOIN users u ON u.id = c.user_id
+    WHERE c.target_type = ? AND c.target_id = ? ORDER BY c.created_at ASC LIMIT 300`).bind(url.searchParams.get('type'), t.id).all();
+  return json({ comments: results.map((c) => ({
+    id: c.id, body: c.body, createdAt: c.created_at, author: author(c),
+    canDelete: !!me && (me.id === c.user_id || me.id === t.user_id),
+  })) });
+});
+
+route('POST', 'comments', async ({ request, db }) => {
+  const me = await currentUser(request, db);
+  const b = await body(request);
+  const t = await target(db, b.type, b.id);
+  const text = cleanBlock(b.body, 1000);
+  if (!text) throw new HttpError(400, 'Write something first.');
+  const now = Date.now();
+  await rateLimit(db, 'SELECT COUNT(*) AS n FROM comments WHERE user_id = ? AND created_at > ?', [me.id, now - 60e3], 8, 'You’re commenting very fast. Wait a moment.');
+  const res = await db.prepare('INSERT INTO comments (target_type, target_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)').bind(b.type, t.id, me.id, text, now).run();
+  await db.prepare(`UPDATE ${t.table} SET comments = comments + 1 WHERE id = ?`).bind(t.id).run();
+  return json({ comment: { id: res.meta.last_row_id, body: text, createdAt: now, canDelete: true,
+    author: { id: me.id, username: me.username, displayName: me.display_name, avatarColor: me.avatar_color } } }, 201);
+});
+
+route('DELETE', 'comments/:id', async ({ request, db, params }) => {
+  const me = await currentUser(request, db);
+  const c = await db.prepare('SELECT * FROM comments WHERE id = ?').bind(+params.id).first();
+  if (!c) throw new HttpError(404, 'That comment was already deleted.');
+  const t = await target(db, c.target_type, c.target_id).catch(() => null);
+  if (c.user_id !== me.id && (!t || t.user_id !== me.id)) throw new HttpError(403, 'You can only delete your own comments.');
+  await db.prepare('DELETE FROM comments WHERE id = ?').bind(c.id).run();
+  if (t) await db.prepare(`UPDATE ${t.table} SET comments = MAX(0, comments - 1) WHERE id = ?`).bind(t.id).run();
+  return json({ ok: true });
+});
+
 // ---------------------------------------------------------------- entry
 export async function onRequest({ request, env }) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -339,7 +692,7 @@ export async function onRequest({ request, env }) {
     await ensureSchema(env.DB);
     for (const r of routes) {
       const m = r.method === request.method && path.match(r.re);
-      if (m) return await r.fn({ request, db: env.DB, url, params: m.groups || {} });
+      if (m) return await r.fn({ request, env, db: env.DB, url, params: m.groups || {} });
     }
     return json({ error: 'Not found' }, 404);
   } catch (e) {

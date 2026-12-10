@@ -7,9 +7,11 @@ import * as inst from './installer.js';
 import * as state from './state.js';
 import * as player from './player.js';
 import * as account from './account.js';
+import * as clips from './clips.js';
+import * as social from './social.js';
 
-const view = $('#view');
-const I = {
+export const view = $('#view');
+export const I = {
   play: '<svg viewBox="0 0 24 24" class="fill"><path d="M7 4.5v15l13-7.5z"/></svg>',
   download: '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>',
   update: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>',
@@ -36,6 +38,13 @@ const I = {
   out: '<svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>',
   dots: '<svg viewBox="0 0 24 24" class="fill"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.3a4.3 4.3 0 017.5 2.5C19.5 15.4 12 20 12 20z"/></svg>',
+  comment: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  upload: '<svg viewBox="0 0 24 24"><path d="M12 16V5m0 0L8 9m4-4l4 4M5 20h14"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>',
+  film2: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 7l3-4h3L6 7M10 7l3-4h3l-3 4M17 7l3-4"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" class="fill"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
 };
 
 // ---------------------------------------------------------------- toasts / modal
@@ -49,7 +58,7 @@ export function toast(html, { kind = '', icon = '', timeout = 4500, action } = {
   setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 300); }, timeout);
 }
 
-function confirmModal({ title, body, confirm = 'Confirm', danger = false }) {
+export function confirmModal({ title, body, confirm = 'Confirm', danger = false }) {
   return new Promise((resolve) => {
     $('#modal-root').innerHTML = `
       <div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">
@@ -101,8 +110,14 @@ function statusPill(id) {
 }
 
 // ---------------------------------------------------------------- router
-const routes = { store: renderStore, game: renderGamePage, library: renderLibrary, downloads: renderDownloads, settings: renderSettings, search: renderSearch, friends: renderFriends, profile: renderProfile };
+const routes = {
+  store: renderStore, game: renderGamePage, library: renderLibrary, downloads: renderDownloads, settings: renderSettings, search: renderSearch,
+  friends: renderFriends, profile: renderProfile,
+  community: social.renderCommunity, clip: social.renderClip, post: social.renderPost, studio: social.renderStudio,
+};
 let route = { name: 'store', arg: null };
+export const currentRoute = () => route;
+export const renderNow = () => render({ keepScroll: true });
 
 function parseHash() {
   const [, name = 'store', arg = null] = (location.hash || '#/store').match(/^#\/([^/]*)\/?(.*)$/) || [];
@@ -113,7 +128,7 @@ function render({ keepScroll = false } = {}) {
   const top = view.scrollTop;
   const libScroll = $('.lib-list')?.scrollTop;
   route = parseHash();
-  $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === ({ game: 'store', profile: 'friends' }[route.name] || route.name)));
+  $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === ({ game: 'store', profile: 'friends', clip: 'community', post: 'community' }[route.name] || route.name)));
   routes[route.name](route.arg);
   if (keepScroll) { view.scrollTop = top; if (libScroll != null && $('.lib-list')) $('.lib-list').scrollTop = libScroll; }
   renderChrome();
@@ -126,9 +141,11 @@ function refresh() {
   rerenderQueued = true;
   requestAnimationFrame(() => {
     rerenderQueued = false;
-    if (document.activeElement?.matches?.('input[type="search"], input[type="text"], textarea') && view.contains(document.activeElement)) {
+    if (document.activeElement?.matches?.('input[type="search"], input[type="text"], input:not([type]), textarea, select') && view.contains(document.activeElement)) {
       renderChrome(); return; // don't steal focus while typing
     }
+    // pages with a playing video update themselves in place
+    if (route.name === 'clip' || (route.name === 'studio' && route.arg)) { renderChrome(); return; }
     render({ keepScroll: true });
   });
 }
@@ -170,7 +187,7 @@ function renderChrome() {
 
 // ---------------------------------------------------------------- accounts: shared bits
 const initial = (n) => (String(n || '?').trim()[0] || '?').toUpperCase();
-function avatarHTML(u, size = 40) {
+export function avatarHTML(u, size = 40) {
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;background:${esc(u.avatarColor)};color:#16171a">${esc(initial(u.displayName))}</span>`;
 }
 function presence(u) {
@@ -212,7 +229,7 @@ function accountMenu() {
   return m;
 }
 
-function authModal(mode = 'signin') {
+export function authModal(mode = 'signin') {
   if (!account.available) {
     toast('Accounts aren’t available right now. Check your connection and try again.', { kind: 'error' });
     return;
@@ -411,7 +428,9 @@ function renderProfile(username) {
           <div><b>${esc(g.title)}</b><span>${formatDuration(s.playtime)} played</span><span>Last played ${timeAgo(s.lastPlayed).toLowerCase()}</span></div>
         </a>`; }).join('')}</div>` : `<div class="dl-empty">${self ? 'Games you play show up here.' : 'No games played yet.'}</div>`}
     </section>
+    ${social.profileClipsHTML(u.username, self)}
   </div>`;
+  social.paintFeeds();
 }
 
 function friendsWhoPlayHTML(id) {
@@ -530,6 +549,7 @@ function renderGamePage(id) {
             </button>`).join('')}</div>` : ''}
         </div>
         <section class="block"><h3>About this game</h3><div class="rich">${richText(g.description)}</div></section>
+        ${social.gameCommunityHTML(id)}
         ${g.controls.length ? `<section class="block"><h3>Controls</h3><div class="controls">${g.controls.map((c) => `<div class="ctrl"><span class="keys">${(Array.isArray(c.keys) ? c.keys : [c.keys]).map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span><span>${esc(c.action)}</span></div>`).join('')}</div></section>` : ''}
         ${changelogHTML(g)}
       </div>
@@ -540,6 +560,7 @@ function renderGamePage(id) {
           ${actionButton(g, 'xl block')}
           ${inst.isInstalled(id) ? `<a class="btn block ghost" href="#/library/${id}">View in library</a>` : ''}
           <button class="btn block ghost ${state.isFavorite(id) ? 'on' : ''}" data-action="fav" data-id="${id}">${I.star}${state.isFavorite(id) ? 'Favorited' : 'Add to favorites'}</button>
+          <a class="btn block ghost" href="#/community/${id}">${I.comment}Community hub</a>
         </div>
         ${friendsWhoPlayHTML(id)}
         <div class="side-card">
@@ -558,6 +579,7 @@ function renderGamePage(id) {
     </div>
   </div>`;
   paintMedia(media);
+  social.paintFeeds();
 }
 
 function paintMedia(media) {
@@ -773,6 +795,12 @@ async function renderSettings() {
       ${toggle('notifyUpdates', 'Update notifications', 'Show a notification when a game you have installed gets an update.')}
       <div class="setting"><div><b>Storage</b><span id="storage-info">Calculating…</span></div>${window.txd ? '<button class="btn ghost" data-action="openfolder">Open folder</button>' : ''}</div>
     </section>
+    <section class="block"><h3>Clips &amp; recording</h3>
+      ${toggle('instantReplay', 'Instant replay', 'Keeps the last few seconds of gameplay in memory so you can save it with F8. F9 starts and stops a full recording.')}
+      <label class="setting"><div><b>Instant replay length</b><span>How much of the past a clip keeps.</span></div>
+        <select class="input select sm" id="replay-len">${[15, 30, 60].map((n) => `<option value="${n}" ${(s.replaySeconds || 30) === n ? 'selected' : ''}>${n} seconds</option>`).join('')}</select></label>
+      <div class="setting"><div><b>Saved clips</b><span id="clips-info">Calculating…</span></div><a class="btn ghost" href="#/studio">Open Studio</a></div>
+    </section>
     <section class="block"><h3>Gameplay</h3>
       ${toggle('launchFullscreen', 'Launch games in fullscreen', 'Games open fullscreen. Press Esc or F11 to leave.')}
       ${toggle('showFps', 'Show FPS counter', 'Display frames-per-second in the corner while playing.')}
@@ -784,6 +812,7 @@ async function renderSettings() {
       <div class="setting"><div><b>Reset launcher</b><span>Uninstalls every game and clears play time, favorites and settings.</span></div><button class="btn danger" data-action="reset">Reset…</button></div>
     </section>
   </div>`;
+  clips.list().then((l) => { const el = $('#clips-info'); if (el) el.textContent = `${l.length} clip${l.length === 1 ? '' : 's'}, ${formatBytes(l.reduce((n, m) => n + (m.size || 0), 0))} on this device`; });
   const u = await store.usage();
   const el = $('#storage-info');
   if (el) el.textContent = `${formatBytes(u.total)} used by ${installs.size} game${installs.size === 1 ? '' : 's'} in ${u.location}`;
@@ -796,7 +825,10 @@ async function renderSettings() {
 // ---------------------------------------------------------------- actions
 async function doPlay(id) {
   try {
-    await player.launch(id, { onExit: () => { account.setPlaying(null); account.syncStats(); refresh(); } });
+    await player.launch(id, {
+      onExit: () => { account.setPlaying(null); account.syncStats(); refresh(); },
+      onClip: (meta) => toast(`<b>${esc(meta.title)}</b> saved to Studio`, { kind: 'ok', icon: I.film2, action: { label: 'Open', run: () => { player.close(); location.hash = `#/studio/${meta.id}`; } } }),
+    });
     account.setPlaying(id);
   } catch (e) { toast(esc(e.message), { kind: 'error' }); }
 }
@@ -858,6 +890,8 @@ const actions = {
   },
 };
 
+Object.assign(actions, social.actions);
+
 async function friendDo(b, run, message) {
   b.disabled = true;
   try {
@@ -882,6 +916,7 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.setting) { state.setSetting(t.dataset.setting, t.checked); if (t.dataset.setting === 'autoUpdate' && t.checked) checkForUpdates(); }
   if (t.id === 'profile-input') { state.setProfileName(t.value); renderChrome(); }
+  if (t.id === 'replay-len') state.setSetting('replaySeconds', +t.value);
 });
 
 document.addEventListener('input', (e) => {
@@ -899,7 +934,7 @@ document.addEventListener('input', (e) => {
   }
 });
 
-window.addEventListener('hashchange', () => { view.scrollTop = 0; render(); });
+window.addEventListener('hashchange', () => { view.scrollTop = 0; social.leaveStudio(parseHash()); render(); });
 
 // ---------------------------------------------------------------- update checks
 async function checkForUpdates({ manual = false, id = null } = {}) {
@@ -951,7 +986,12 @@ inst.events.on('failed', (j) => j.state === 'error' && toast(`<b>${esc(j.title)}
     return;
   }
   render();
-  account.events.on('change', refresh);
+  let signedInAs = account.me?.id;
+  account.events.on('change', () => {
+    if (account.me?.id !== signedInAs) { signedInAs = account.me?.id; social.invalidateFeeds(); }
+    refresh();
+  });
+  clips.events.on('change', () => { if (route.name === 'studio' && !route.arg) refresh(); });
   account.init(cfg);
   checkForUpdates();
   setInterval(() => checkForUpdates(), Math.max(1, cfg.updateCheckMinutes || 15) * 60e3);
