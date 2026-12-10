@@ -71,7 +71,7 @@ export async function init(config) {
   if (config.apiBase) candidates.push(config.apiBase);
   if (saved?.base) candidates.push(saved.base);
   if (/^https?:$/.test(location.protocol)) candidates.push(new URL('api/', location.href).href);
-  for (const b of [].concat(config.remoteBases || config.remoteBase || [])) candidates.push(new URL('api/', b).href);
+  if (window.txd) for (const b of [].concat(config.remoteBases || config.remoteBase || [])) candidates.push(new URL('api/', b).href);
   for (const base of [...new Set(candidates.map((c) => (c.endsWith('/') ? c : `${c}/`)))]) {
     if (await probe(base)) { apiBase = base; available = true; break; }
   }

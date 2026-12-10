@@ -2,7 +2,7 @@
 const KEY = 'txd.state.v1';
 const defaults = {
   profile: { name: 'Player' },
-  settings: { autoUpdate: true, notifyUpdates: true, launchFullscreen: false, showFps: false, reduceMotion: false, instantReplay: true, replaySeconds: 30 },
+  settings: { autoUpdate: true, notifyUpdates: true, launchFullscreen: false, showFps: false, reduceMotion: false, instantReplay: true, replaySeconds: 30, clipFormat: 'mp4', clipQuality: 'best' },
   stats: {},      // id -> { playtime, lastPlayed, launches }
   favorites: [],
   seenVersions: {}, // id -> last version the user saw patch notes for

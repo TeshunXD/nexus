@@ -4,6 +4,7 @@ import { games, getGame } from './catalog.js';
 import * as account from './account.js';
 import * as clips from './clips.js';
 import * as state from './state.js';
+import * as transcode from './transcode.js';
 import { I, toast, confirmModal, avatarHTML, authModal, renderNow, currentRoute, view } from './main.js';
 
 const dur = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -291,7 +292,7 @@ export function renderStudio(id) {
   view.innerHTML = `
   <div class="page studio">
     <div class="page-head"><h1>Studio</h1>
-      <div class="row gap"><label class="btn">${I.upload}Import video<input type="file" id="studio-import" accept="video/webm,video/mp4,video/quicktime" hidden></label></div>
+      <div class="row gap"><label class="btn">${I.upload}Import video<input type="file" id="studio-import" accept="video/webm,video/mp4,video/quicktime,.mov,.mkv" hidden></label></div>
     </div>
     <div class="studio-tips">
       <div><kbd>F8</kbd><span>Save the last ${clipSeconds()} seconds while playing</span></div>
@@ -373,7 +374,8 @@ function renderEditor(id) {
           ${meta.uploadedId ? `<a class="callout tight" href="#/clip/${meta.uploadedId}">${I.check}<div><b>Shared to the community</b><span>View the clip</span></div></a>` : ''}
           <button class="btn block primary lg" data-action="edupload">${I.upload}${meta.uploadedId ? 'Share again' : 'Share to community'}</button>
           <button class="btn block" data-action="edexport">${I.download}Download video</button>
-          <p class="ed-note" id="ed-note">${g ? `${esc(g.title)}, ` : ''}${meta.width}×${meta.height}, ${formatBytes(meta.size)}. Saved ${timeAgo(meta.createdAt).toLowerCase()}.</p>
+          <p class="ed-note">Exports as ${esc(exportLabel())}. <a href="#/settings">Change</a></p>
+          <p class="ed-note" id="ed-note">Original: ${meta.width}×${meta.height}, ${formatBytes(meta.size)}, saved ${timeAgo(meta.createdAt).toLowerCase()}.</p>
         </div>
         <button class="btn block danger" data-action="eddelete">${I.trash}Delete clip</button>
       </aside>
@@ -462,7 +464,6 @@ function edPlay() {
   v.play();
 }
 
-const needsTrim = (meta) => ed.start > 0.05 || ed.end < ed.duration - 0.05 || !meta;
 async function edSave({ quiet = false } = {}) {
   const meta = clips.get(ed.id);
   let thumb = null;
@@ -476,10 +477,20 @@ async function edSave({ quiet = false } = {}) {
   if (!quiet) toast('Changes saved', { kind: 'ok', icon: I.check });
 }
 
-// Render the selected part (or reuse the original when it isn't trimmed).
-async function finalVideo(onProgress) {
-  if (ed.start <= 0.05 && ed.end >= ed.duration - 0.05) return ed.blob;
-  return clips.renderTrim(ed.blob, ed.start, ed.end, { onProgress });
+const exportPrefs = () => ({ format: state.get().settings.clipFormat || 'mp4', quality: state.get().settings.clipQuality || 'best' });
+const exportLabel = () => { const p = exportPrefs(); return `${transcode.FORMATS[p.format]?.label || 'MP4'}, ${(transcode.QUALITIES[p.quality]?.label || 'Best').toLowerCase()} quality`; };
+
+// The final file: the selected part of the master recording, encoded once in the chosen format.
+// Falls back to a real-time WebM render where the browser has no video encoder.
+async function finalVideo({ onProgress, signal } = {}) {
+  try {
+    const out = await transcode.convert(ed.blob, { start: ed.start, end: ed.end, ...exportPrefs(), onProgress, signal });
+    return out.blob;
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    console.warn('Conversion failed, falling back to WebM:', e);
+    return clips.renderTrim(ed.blob, ed.start, ed.end, { onProgress, signal });
+  }
 }
 
 function progressModal(title) {
@@ -497,11 +508,12 @@ async function edExport() {
   const meta = clips.get(ed.id);
   const pm = progressModal('Preparing your video');
   try {
-    const blob = await finalVideo((p) => pm.set(`Rendering the trimmed clip… ${Math.round(p * 100)}%`, p));
+    const blob = await finalVideo({ onProgress: (p) => pm.set(`Encoding ${exportLabel()}… ${Math.round(p * 100)}%`, p) });
     pm.close();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${meta.title.replace(/[\\/:*?"<>|]+/g, '').trim() || 'clip'}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+    toast(`Downloaded ${esc(a.download)} (${formatBytes(blob.size)})`, { kind: 'ok', icon: I.download });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
   } catch (e) { pm.close(); toast(esc(e.message), { kind: 'error' }); }
@@ -538,9 +550,8 @@ function uploadModal() {
     abort = new AbortController();
     try {
       await edSave({ quiet: true });
-      const trimmed = needsTrim(meta);
-      set(trimmed ? 'Preparing video…' : 'Starting upload…', 0);
-      const video = trimmed ? await clips.renderTrim(ed.blob, ed.start, ed.end, { signal: abort.signal, onProgress: (p) => set(`Preparing video… ${Math.round(p * 100)}%`, p) }) : ed.blob;
+      set('Encoding video…', 0);
+      const video = await finalVideo({ signal: abort.signal, onProgress: (p) => set(`Encoding ${exportLabel()}… ${Math.round(p * 100)}%`, p) });
       const { id } = await account.api('clips', { method: 'POST', body: {
         title: form.title.value, description: form.description.value, visibility: form.visibility.value,
         gameId: clips.get(ed.id).gameId, duration: ed.end - ed.start, size: video.size, mime: video.type || meta.mime,

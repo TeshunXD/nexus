@@ -32,6 +32,7 @@ This opens the desktop app.
 ## Clips, Studio and Community
 
 - **While playing:** press **F8** to save the last 30 seconds (instant replay; the length is in Settings), or **F9** to start and stop a recording. The scissors and record buttons in the game bar do the same. Clips include the game's sound.
+- **Video format:** downloads and shared clips are encoded once, from the original recording, as **MP4 (H.264 + AAC)** by default, which plays everywhere. Settings also offer MP4 with AV1 (smallest files) and WebM. Encoding uses the device's video encoder (hardware where available) and a constant-quality mode, so simple scenes come out tiny and busy scenes keep their detail. In testing, 31 seconds of busy gameplay went from 4.4 MB to 1.9 MB as H.264 or 0.7 MB as AV1, with no visible loss.
 - **Studio** (sidebar): every clip is saved on your device. Open one to trim it (drag the yellow handles, or press I and O), rename it, pick a thumbnail, download it as a video, or share it. You can also import a WebM or MP4 file.
 - **Community** (sidebar): shared clips and discussion posts, newest or most liked, from everyone or just friends, and filtered by game. Each game has a community hub. Signed-in players can like, comment and post. Shared clips can be up to 80 MB and 5 minutes long, and can be public or unlisted (link only).
 
@@ -166,4 +167,4 @@ tools/demos/         generators for the 3 demo games, art and trailers
 .github/workflows/   website deploy + Windows build
 ```
 
-Scratch projects run on [TurboWarp scaffolding](https://github.com/TurboWarp/scaffolding), which is MPL-2.0 licensed.
+Scratch projects run on [TurboWarp scaffolding](https://github.com/TurboWarp/scaffolding), and clips are converted with [Mediabunny](https://github.com/Vanilagy/mediabunny) and its AAC encoder. Both are MPL-2.0 licensed.

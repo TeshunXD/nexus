@@ -8,6 +8,10 @@ import { pickMime } from './clips.js';
 import { fixDuration } from './webm.js';
 
 const MAX_RECORDING = 15 * 60e3;
+// Ceilings for the master recording. Browser recorders only spend bits when the picture changes,
+// so simple Scratch scenes stay far below these; busy scenes keep their detail for the final export.
+const REPLAY_BITRATE = 6e6;
+const RECORD_BITRATE = 8e6;
 
 export function captureStream(iframe, fps = 30) {
   const w = iframe.contentWindow;
@@ -76,14 +80,14 @@ export class GameCapture {
   startReplay() {
     if (this.timer) return;
     const N = this.replaySeconds;
-    this.slots[0] = new Take(this.stream, this.mime, 3e6);
+    this.slots[0] = new Take(this.stream, this.mime, REPLAY_BITRATE);
     this.timer = setInterval(() => {
       if (!this.slots[1]) {
-        if (this.slots[0].age() >= N) this.slots[1] = new Take(this.stream, this.mime, 3e6);
+        if (this.slots[0].age() >= N) this.slots[1] = new Take(this.stream, this.mime, REPLAY_BITRATE);
         return;
       }
       const older = this.older();
-      if (this.slots[older].age() >= 2 * N) { this.slots[older].discard(); this.slots[older] = new Take(this.stream, this.mime, 3e6); }
+      if (this.slots[older].age() >= 2 * N) { this.slots[older].discard(); this.slots[older] = new Take(this.stream, this.mime, REPLAY_BITRATE); }
     }, 200);
   }
   get replayOn() { return !!this.timer; }
@@ -99,7 +103,7 @@ export class GameCapture {
   // ---- manual recording
   startRecording() {
     if (this.recording) return;
-    this.recording = new Take(this.stream, this.mime, 5e6);
+    this.recording = new Take(this.stream, this.mime, RECORD_BITRATE);
     this.recordTimer = setTimeout(() => this.onLimit?.(), MAX_RECORDING);
   }
   async stopRecording() {

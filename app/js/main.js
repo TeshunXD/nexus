@@ -9,6 +9,7 @@ import * as player from './player.js';
 import * as account from './account.js';
 import * as clips from './clips.js';
 import * as social from './social.js';
+import * as transcode from './transcode.js';
 
 export const view = $('#view');
 export const I = {
@@ -799,6 +800,10 @@ async function renderSettings() {
       ${toggle('instantReplay', 'Instant replay', 'Keeps the last few seconds of gameplay in memory so you can save it with F8. F9 starts and stops a full recording.')}
       <label class="setting"><div><b>Instant replay length</b><span>How much of the past a clip keeps.</span></div>
         <select class="input select sm" id="replay-len">${[15, 30, 60].map((n) => `<option value="${n}" ${(s.replaySeconds || 30) === n ? 'selected' : ''}>${n} seconds</option>`).join('')}</select></label>
+      <label class="setting"><div><b>Video format</b><span>${esc(transcode.FORMATS[s.clipFormat || 'mp4']?.hint || '')}</span></div>
+        <select class="input select" id="clip-format">${Object.entries(transcode.FORMATS).map(([k, f]) => `<option value="${k}" ${(s.clipFormat || 'mp4') === k ? 'selected' : ''}>${f.label}</option>`).join('')}</select></label>
+      <label class="setting"><div><b>Video quality</b><span>${esc(transcode.QUALITIES[s.clipQuality || 'best']?.hint || '')} Used when you download or share a clip.</span></div>
+        <select class="input select" id="clip-quality">${Object.entries(transcode.QUALITIES).map(([k, q]) => `<option value="${k}" ${(s.clipQuality || 'best') === k ? 'selected' : ''}>${q.label}</option>`).join('')}</select></label>
       <div class="setting"><div><b>Saved clips</b><span id="clips-info">Calculating…</span></div><a class="btn ghost" href="#/studio">Open Studio</a></div>
     </section>
     <section class="block"><h3>Gameplay</h3>
@@ -917,6 +922,8 @@ document.addEventListener('change', (e) => {
   if (t.dataset.setting) { state.setSetting(t.dataset.setting, t.checked); if (t.dataset.setting === 'autoUpdate' && t.checked) checkForUpdates(); }
   if (t.id === 'profile-input') { state.setProfileName(t.value); renderChrome(); }
   if (t.id === 'replay-len') state.setSetting('replaySeconds', +t.value);
+  if (t.id === 'clip-format') { state.setSetting('clipFormat', t.value); renderNow(); }
+  if (t.id === 'clip-quality') { state.setSetting('clipQuality', t.value); renderNow(); }
 });
 
 document.addEventListener('input', (e) => {
