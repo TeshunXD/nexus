@@ -1,0 +1,76 @@
+{
+  "title": "Cosmic Painter",
+  "tagline": "Paint rainbow nebulae across the void with your cursor.",
+  "developer": "TeshunXD",
+  "releaseDate": "2026-09-30",
+  "version": "1.0.3",
+  "accent": "#5aa8ff",
+  "tags": [
+    "Creative",
+    "Relaxing",
+    "Sandbox",
+    "Pen"
+  ],
+  "description": "A relaxing toy for painting trails of light across deep space.\n\nYour brush follows the mouse and slowly shifts through every color of the rainbow. Hold the mouse button to grow the brush and **Space** to wipe the canvas clean.",
+  "controls": [
+    {
+      "keys": [
+        "Mouse"
+      ],
+      "action": "Paint"
+    },
+    {
+      "keys": [
+        "Hold click"
+      ],
+      "action": "Grow brush"
+    },
+    {
+      "keys": [
+        "Space"
+      ],
+      "action": "Clear canvas"
+    }
+  ],
+  "source": {
+    "type": "sb3",
+    "file": "game.sb3"
+  },
+  "options": {
+    "fps": 60,
+    "highQualityPen": true
+  },
+  "media": {
+    "icon": "media/icon.png",
+    "hero": "media/hero.jpg",
+    "logo": "media/logo.png",
+    "capsule": "media/capsule.jpg",
+    "trailer": "media/trailer.webm",
+    "screenshots": [
+      "media/shot-1.png",
+      "media/shot-2.png",
+      "media/shot-3.png"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.3",
+      "date": "2026-11-28",
+      "title": "High-quality pen",
+      "notes": [
+        "Smoother, sharper brush strokes",
+        "Brush grows while you hold the mouse"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-09-30",
+      "title": "Launch",
+      "notes": [
+        "First release"
+      ]
+    }
+  ],
+  "size": 2633,
+  "sha256": "83bf1d81f7c2bd99aee47066c542ae9745d2c926321484500ebe8f7fa65ad88d"
+}

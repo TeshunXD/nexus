@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; color: #cfd6e4; font: 500 15px Inter, "Segoe UI", system-ui, sans-serif; text-align: center; pointer-events: none; }
+  #msg.error { color: #ff8b8b; }
+  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #ffffff22; border-top-color: #fff; animation: spin .8s linear infinite; margin: 0 auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #fps { position: absolute; right: 8px; top: 8px; font: 600 12px ui-monospace, Consolas, monospace; color: #8f8; background: #0008; padding: 2px 6px; border-radius: 4px; display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="msg"><div><div class="spinner"></div>Loading project…</div></div>
+<div id="fps"></div>
+<script src="vendor/scaffolding/scaffolding-min.js"></script>
+<script>
+(() => {
+  const msg = document.getElementById('msg');
+  const post = (m) => parent.postMessage({ __txdPlayer: true, ...m }, location.origin);
+  let scaffolding = null;
+
+  window.addEventListener('message', async (e) => {
+    if (e.origin !== location.origin || !e.data || !e.data.__txdHost) return;
+    const d = e.data;
+    try {
+      if (d.type === 'load') await load(d);
+      else if (d.type === 'flag') scaffolding?.greenFlag();
+      else if (d.type === 'stop') scaffolding?.stopAll();
+      else if (d.type === 'volume') scaffolding?.vm.runtime.audioEngine?.inputNode && (scaffolding.vm.runtime.audioEngine.inputNode.gain.value = d.value);
+      else if (d.type === 'fps') document.getElementById('fps').style.display = d.show ? 'block' : 'none';
+    } catch (err) {
+      console.error(err);
+      msg.className = 'error';
+      msg.textContent = 'Could not run this game: ' + (err && err.message || err);
+      post({ type: 'error', message: String(err && err.message || err) });
+    }
+  });
+
+  async function load({ data, options, stage, showFps }) {
+    scaffolding = new Scaffolding.Scaffolding();
+    window.__scaffolding = scaffolding; // handy for debugging from devtools
+    scaffolding.width = stage.width || 480;
+    scaffolding.height = stage.height || 360;
+    scaffolding.resizeMode = 'preserve-ratio';
+    scaffolding.editableLists = false;
+    scaffolding.usePackagedRuntime = true;
+    scaffolding.setup();
+    scaffolding.appendTo(document.getElementById('stage'));
+
+    // Load any assets not bundled in the project file from Scratch's servers.
+    const storage = scaffolding.storage;
+    storage.addWebStore(
+      [storage.AssetType.ImageVector, storage.AssetType.ImageBitmap, storage.AssetType.Sound],
+      (asset) => `https://assets.scratch.mit.edu/internalapi/asset/${asset.assetId}.${asset.dataFormat}/get/`
+    );
+
+    const vm = scaffolding.vm;
+    vm.setFramerate(options.fps || 30);
+    vm.setTurboMode(!!options.turbo);
+    vm.setInterpolation(!!options.interpolation);
+    if (options.highQualityPen) scaffolding.renderer.setUseHighQualityRender(true);
+    if (options.maxClones || options.fencing === false || options.miscLimits === false) {
+      vm.setRuntimeOptions({
+        maxClones: options.maxClones || 300,
+        fencing: options.fencing !== false,
+        miscLimits: options.miscLimits !== false,
+      });
+    }
+    if (options.username) vm.postIOData('userData', { username: options.username });
+
+    await scaffolding.loadProject(data);
+    msg.style.display = 'none';
+    post({ type: 'loaded' });
+    scaffolding.greenFlag();
+
+    // FPS counter
+    const fpsEl = document.getElementById('fps');
+    fpsEl.style.display = showFps ? 'block' : 'none';
+    let frames = 0, last = performance.now();
+    vm.runtime.on('AFTER_EXECUTE', () => {
+      frames++;
+      const now = performance.now();
+      if (now - last >= 1000) { fpsEl.textContent = frames + ' FPS'; frames = 0; last = now; }
+    });
+    window.focus();
+  }
+
+  post({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+{
+  "title": "Star Catcher",
+  "tagline": "Stars are falling. Your basket is small. How long can you keep up?",
+  "developer": "TeshunXD",
+  "releaseDate": "2026-11-02",
+  "version": "1.2.0",
+  "accent": "#ff8a3d",
+  "tags": [
+    "Arcade",
+    "Casual",
+    "Single-player",
+    "Endless"
+  ],
+  "description": "Stars are tumbling out of the night sky and only your trusty basket can save them.\n\nSlide left and right to catch every falling star. Each catch makes the next one fall **a little faster** — miss a single one and it's game over.\n\n## Features\n- Simple one-button-per-direction controls\n- Speed ramps up with every star you catch\n- Chase your best score",
+  "controls": [
+    {
+      "keys": [
+        "←",
+        "→"
+      ],
+      "action": "Move basket"
+    },
+    {
+      "keys": [
+        "A",
+        "D"
+      ],
+      "action": "Move basket (alt)"
+    }
+  ],
+  "source": {
+    "type": "sb3",
+    "file": "game.sb3"
+  },
+  "options": {
+    "fps": 60,
+    "interpolation": true
+  },
+  "media": {
+    "icon": "media/icon.png",
+    "hero": "media/hero.jpg",
+    "logo": "media/logo.png",
+    "capsule": "media/capsule.jpg",
+    "trailer": "media/trailer.webm",
+    "screenshots": [
+      "media/shot-1.png",
+      "media/shot-2.png",
+      "media/shot-3.png"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-08",
+      "title": "Faster stars, smoother motion",
+      "notes": [
+        "Stars now speed up as your score climbs",
+        "Runs at 60 FPS with interpolation for buttery movement",
+        "Added A/D as alternate controls"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-11-20",
+      "title": "Score display",
+      "notes": [
+        "Big score counter in the corner",
+        "Stars spin while they fall"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-11-02",
+      "title": "Launch",
+      "notes": [
+        "First release"
+      ]
+    }
+  ],
+  "size": 3603,
+  "sha256": "190b802c74c0e7a4ceb5855a5bd03f526428c6a1ea203f3fb4e0357053fa17b3"
+}

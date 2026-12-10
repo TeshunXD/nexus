@@ -1,0 +1,116 @@
+# TeshunXD Launcher
+
+A Steam / Epic-style game launcher for **Scratch & TurboWarp** games. It runs as a **website** and as a **Windows app (.exe)** from the same code.
+
+- **Store:** a rotating featured banner, game cards, and update news
+- **Game pages:** a trailer (video file or YouTube), screenshots, description, controls, patch notes
+- **Library:** a Steam-style list with a hero banner, a big Play / Install / Update button, version, last played, play time and size
+- **Install system:** games download with a progress bar and a queue, and are checked against a SHA-256 checksum. After that they play **offline**.
+  - In the `.exe`, games are saved as real files on disk (`%APPDATA%/TeshunXD Launcher/games`)
+  - In the browser, games are saved in IndexedDB
+- **Update system:** the launcher compares installed versions with the catalog. It shows "Update available", can update in the background, and lets you update everything at once.
+- **Launcher self-update:** the `.exe` updates itself from GitHub Releases
+- **Player:** games run on TurboWarp's runtime (compiler, 60 FPS, interpolation, high-quality pen), with green flag, stop, fullscreen and exit
+- Also included: verify files, uninstall, favorites, search, settings, and play time tracking
+
+## Run it locally
+
+```bash
+npm install
+```
+
+```bash
+npm run web
+```
+Then open http://localhost:8080 for the website version.
+
+```bash
+npm start
+```
+This opens the desktop app.
+
+## Add your own game
+
+1. In TurboWarp or Scratch, use **File → Save to your computer** to get a `.sb3` file.
+2. Run:
+
+```bash
+npm run add-game -- "C:/path/to/My Game.sb3" "My Game"
+```
+
+This creates `app/games/my-game/` with:
+
+```
+game.json      ← title, description, tags, controls, version, patch notes, settings
+game.sb3       ← your project
+media/         ← placeholder art; swap in your own
+```
+
+3. Edit `game.json`, then add your art to `media/`:
+
+| File | Size | Used for |
+|---|---|---|
+| `hero.jpg` | 1920×620 | Library banner and store carousel |
+| `capsule.jpg` | 600×800 | Store cards |
+| `logo.png` | transparent | Drawn over the banner |
+| `icon.png` | 256×256 | Sidebar and lists |
+| `shot-*.png` | any | Screenshots |
+| `trailer` | `.webm`/`.mp4`, or a YouTube link | Trailer |
+
+The game can also come from somewhere else:
+- **A TurboWarp Packager HTML export:** `npm run add-game -- game.html "My Game"`
+- **A shared project on scratch.mit.edu:** `npm run add-game -- scratch:123456789 "My Game"`. The launcher downloads the project and all its assets when you install it, so it still works offline.
+
+To control how a game runs, set these in `game.json`: `"options": { "fps": 60, "turbo": false, "interpolation": true, "highQualityPen": true }` and `"stage": { "width": 480, "height": 360 }`.
+
+## Ship an update for a game
+
+```bash
+npm run release -- my-game 1.1.0 "Boss fight update" "Added a boss" "Fixed jumping" --file "C:/path/to/My Game.sb3"
+```
+
+Commit and push. Every launcher that has the game installed sees **Update available**, or updates by itself if auto-update is on.
+
+## Publishing
+
+### Website (GitHub Pages)
+1. In the repo, go to **Settings → Pages → Source** and pick **GitHub Actions**.
+2. Push to `main`. `.github/workflows/pages.yml` deploys the `app/` folder to `https://teshunxd.github.io/TeshunXD/`.
+
+The desktop app loads its game list from this URL (`remoteBase` in `app/config.json`). That means new games and updates reach `.exe` users without a new installer. Without internet, it falls back to the games bundled inside it.
+
+### Windows app (.exe)
+1. Bump `"version"` in `package.json`.
+2. Tag and push:
+
+```bash
+git tag v1.0.0
+```
+
+```bash
+git push origin v1.0.0
+```
+
+`.github/workflows/release.yml` builds `TeshunXD-Launcher-Setup-x.y.z.exe` on Windows and attaches it to a GitHub Release. Installed launchers update themselves to the new version. For auto-update to work, the repo must be **public**.
+
+To build on a Windows PC yourself:
+
+```bash
+npm run dist
+```
+
+## Project layout
+
+```
+app/                 the launcher UI (static site, no build step)
+  index.html, styles.css, js/   UI, catalog, installer, storage, player
+  player.html        runs Scratch projects (TurboWarp scaffolding)
+  games/index.json   which games exist + which are featured
+  games/<id>/        one folder per game
+desktop/             Electron shell (main.js, preload.js)
+tools/               add-game, release, catalog check, local server
+tools/demos/         generators for the 3 demo games, art and trailers
+.github/workflows/   website deploy + Windows build
+```
+
+Scratch projects run on [TurboWarp scaffolding](https://github.com/TurboWarp/scaffolding), which is MPL-2.0 licensed.

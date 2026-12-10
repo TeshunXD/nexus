@@ -1,0 +1,7 @@
+{
+  "name": "TeshunXD",
+  "tagline": "Games built in Scratch & TurboWarp",
+  "catalog": "games/index.json",
+  "remoteBase": "https://teshunxd.github.io/TeshunXD/",
+  "updateCheckMinutes": 15
+}

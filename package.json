@@ -1,0 +1,76 @@
+{
+  "name": "teshunxd-launcher",
+  "productName": "TeshunXD Launcher",
+  "version": "1.0.0",
+  "description": "A Steam/Epic-style launcher for Scratch & TurboWarp games \u2014 web + Windows app.",
+  "main": "desktop/main.js",
+  "author": "TeshunXD",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "web": "node tools/serve.js",
+    "add-game": "node tools/add-game.js",
+    "release": "node tools/release-game.js",
+    "catalog": "node tools/update-catalog.js",
+    "dist": "electron-builder --win --x64",
+    "dist:dir": "electron-builder --dir"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.teshunxd.launcher",
+    "productName": "TeshunXD Launcher",
+    "artifactName": "TeshunXD-Launcher-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "desktop/**",
+      "app/**",
+      "package.json",
+      "!app/**/*.map"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TeshunXD Launcher"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.games"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "TeshunXD",
+        "repo": "TeshunXD",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

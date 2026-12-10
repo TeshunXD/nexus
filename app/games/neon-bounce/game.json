@@ -1,0 +1,79 @@
+{
+  "title": "Neon Bounce",
+  "tagline": "A synthwave paddle game that gets faster with every hit.",
+  "developer": "TeshunXD",
+  "releaseDate": "2026-10-14",
+  "version": "2.0.1",
+  "accent": "#ff2bd6",
+  "tags": [
+    "Arcade",
+    "Retro",
+    "Synthwave",
+    "Single-player"
+  ],
+  "description": "Keep the ball alive on a glowing neon grid.\n\nYour paddle follows the mouse. Every hit speeds the ball up and nudges its angle, so no two rallies play out the same way. Let it slip past and it's **GAME OVER**.\n\n## Tips\n- Hit the ball with the edge of the paddle to change its angle\n- Rallies past 20 hits get *very* fast",
+  "controls": [
+    {
+      "keys": [
+        "Mouse"
+      ],
+      "action": "Move paddle"
+    },
+    {
+      "keys": [
+        "Click 🏁"
+      ],
+      "action": "Restart (green flag)"
+    }
+  ],
+  "source": {
+    "type": "sb3",
+    "file": "game.sb3"
+  },
+  "options": {
+    "fps": 60,
+    "interpolation": true
+  },
+  "media": {
+    "icon": "media/icon.png",
+    "hero": "media/hero.jpg",
+    "logo": "media/logo.png",
+    "capsule": "media/capsule.jpg",
+    "trailer": "media/trailer.webm",
+    "screenshots": [
+      "media/shot-1.png",
+      "media/shot-2.png",
+      "media/shot-3.png"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "2.0.1",
+      "date": "2026-12-01",
+      "title": "Hotfix",
+      "notes": [
+        "Ball no longer gets stuck inside the paddle"
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "date": "2026-11-15",
+      "title": "The Neon Update",
+      "notes": [
+        "Brand new synthwave grid",
+        "Ball speeds up with every hit",
+        "Randomised bounce angles"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-10-14",
+      "title": "Launch",
+      "notes": [
+        "First release"
+      ]
+    }
+  ],
+  "size": 2460,
+  "sha256": "26bf46db56ab074be03c2e93915df3a75960e7fcda0cc6ff4b1d8e6f4480af69"
+}
