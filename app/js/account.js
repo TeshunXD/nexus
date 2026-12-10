@@ -44,7 +44,7 @@ async function api(path, { method = 'GET', body, base = apiBase } = {}) {
 
 async function probe(base) {
   try {
-    const res = await fetch(new URL('health', base), { cache: 'no-store' });
+    const res = await fetch(new URL('health', base), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
     if (!res.ok) return false;
     return (await res.json()).service === 'nexus-accounts';
   } catch { return false; }

@@ -2,8 +2,10 @@
   "name": "Nexus",
   "tagline": "Games built in Scratch & TurboWarp",
   "catalog": "games/index.json",
-  "apiBase": "",
+  "apiBase": "https://nexus5.dpdns.org/api/",
   "remoteBases": [
+    "https://nexus5.dpdns.org/",
+    "https://nexus.teshunellison9.workers.dev/",
     "https://teshunxd.github.io/nexus/"
   ],
   "updateCheckMinutes": 15

@@ -100,7 +100,7 @@ Sign-in, friends, online status and synced play time run on Cloudflare (free pla
 
    Save, then **Deployments → Retry deployment** on the latest one.
 4. Open `https://<your-project>.pages.dev/api/health`. It should say `"ok":true`.
-5. For the desktop app, add `https://<your-project>.pages.dev/` to `remoteBases` in `app/config.json` (or set `apiBase` to `https://<your-project>.pages.dev/api/`).
+5. For the desktop app, add your site (e.g. `https://nexus5.dpdns.org/`) to `remoteBases` in `app/config.json` (or set `apiBase` to `https://<your-project>.pages.dev/api/`).
 
 **If Cloudflare made a Worker instead (a `workers.dev` address):** that works too. `wrangler.jsonc` and `worker.js` serve `app/` and run the same API, and the `DB` and `CLIPS` bindings come from `wrangler.jsonc`, so you don't add them by hand. Use deploy command `npx wrangler deploy`, leave the build command empty, and keep the Worker named `nexus`. A Pages project ignores both files.
 
