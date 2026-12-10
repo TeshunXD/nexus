@@ -1,10 +1,11 @@
-# Builds Nexus for Linux (AppImage + .deb) and Windows (.exe) and publishes a GitHub Release.
-# Trigger: bump "version" in package.json, then push a tag like v1.0.1.
-# Installed copies (AppImage / Windows) find the new release and update themselves.
+# Builds Nexus for Linux (AppImage + .deb) and Windows (.exe) and attaches them to a GitHub Release.
+# Trigger: bump "version" in package.json, then publish a release on GitHub with the tag v<version>
+# (e.g. version 1.0.1 -> tag v1.0.1). Installed copies (AppImage / Windows) then update themselves.
+# Running it by hand (Actions -> Run workflow) just builds the files as a downloadable artifact.
 name: Build desktop apps
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
@@ -29,9 +30,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Check release tag matches package.json version
+        if: github.event_name == 'release'
+        shell: bash
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          if [ "${{ github.event.release.tag_name }}" != "$want" ]; then
+            echo "::error::Release tag is '${{ github.event.release.tag_name }}' but package.json version needs tag '$want'. Edit the release and change its tag to $want."
+            exit 1
+          fi
       - run: npm ci
       - name: Build & publish
-        run: npx electron-builder ${{ matrix.args }} --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
+        run: npx electron-builder ${{ matrix.args }} --publish ${{ github.event_name == 'release' && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4

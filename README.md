@@ -80,16 +80,8 @@ Commit and push. Every launcher that has the game installed sees **Update availa
 The desktop app loads its game list from this URL (`remoteBase` in `app/config.json`). That means new games and updates reach `.exe` users without a new installer. Without internet, it falls back to the games bundled inside it.
 
 ### Desktop apps (Linux + Windows)
-1. Bump `"version"` in `package.json`.
-2. Tag and push:
-
-```bash
-git tag v1.0.0
-```
-
-```bash
-git push origin v1.0.0
-```
+1. Bump `"version"` in `package.json` and push to `main`.
+2. On GitHub, go to **Releases → Draft a new release**, create the tag `v` + that version (for example `v1.0.1`, lowercase `v`, no dot after it), and publish.
 
 `.github/workflows/release.yml` builds `Nexus-x.y.z-x86_64.AppImage`, `Nexus-x.y.z-amd64.deb` and `Nexus-Setup-x.y.z.exe`, and attaches them to a GitHub Release. Installed AppImage and Windows copies update themselves. For that to work, the repo must be **public**.
 
