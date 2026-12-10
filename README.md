@@ -1,15 +1,15 @@
-# TeshunXD Launcher
+# Nexus
 
-A Steam / Epic-style game launcher for **Scratch & TurboWarp** games. It runs as a **website** and as a **Windows app (.exe)** from the same code.
+A Steam / Epic-style game launcher for **Scratch & TurboWarp** games. It runs as a **website**, a **Linux app** (AppImage / .deb) and a **Windows app** (.exe), all from the same code.
 
 - **Store:** a rotating featured banner, game cards, and update news
 - **Game pages:** a trailer (video file or YouTube), screenshots, description, controls, patch notes
 - **Library:** a Steam-style list with a hero banner, a big Play / Install / Update button, version, last played, play time and size
 - **Install system:** games download with a progress bar and a queue, and are checked against a SHA-256 checksum. After that they play **offline**.
-  - In the `.exe`, games are saved as real files on disk (`%APPDATA%/TeshunXD Launcher/games`)
+  - In the desktop app, games are saved as real files on disk (`~/.config/Nexus/games` on Linux, `%APPDATA%/Nexus/games` on Windows)
   - In the browser, games are saved in IndexedDB
 - **Update system:** the launcher compares installed versions with the catalog. It shows "Update available", can update in the background, and lets you update everything at once.
-- **Launcher self-update:** the `.exe` updates itself from GitHub Releases
+- **Launcher self-update:** the AppImage and Windows app update themselves from GitHub Releases
 - **Player:** games run on TurboWarp's runtime (compiler, 60 FPS, interpolation, high-quality pen), with green flag, stop, fullscreen and exit
 - Also included: verify files, uninstall, favorites, search, settings, and play time tracking
 
@@ -75,11 +75,11 @@ Commit and push. Every launcher that has the game installed sees **Update availa
 
 ### Website (GitHub Pages)
 1. In the repo, go to **Settings → Pages → Source** and pick **GitHub Actions**.
-2. Push to `main`. `.github/workflows/pages.yml` deploys the `app/` folder to `https://teshunxd.github.io/TeshunXD/`.
+2. Push to `main`. `.github/workflows/pages.yml` deploys the `app/` folder to `https://teshunxd.github.io/nexus/`.
 
 The desktop app loads its game list from this URL (`remoteBase` in `app/config.json`). That means new games and updates reach `.exe` users without a new installer. Without internet, it falls back to the games bundled inside it.
 
-### Windows app (.exe)
+### Desktop apps (Linux + Windows)
 1. Bump `"version"` in `package.json`.
 2. Tag and push:
 
@@ -91,12 +91,42 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-`.github/workflows/release.yml` builds `TeshunXD-Launcher-Setup-x.y.z.exe` on Windows and attaches it to a GitHub Release. Installed launchers update themselves to the new version. For auto-update to work, the repo must be **public**.
+`.github/workflows/release.yml` builds `Nexus-x.y.z-x86_64.AppImage`, `Nexus-x.y.z-amd64.deb` and `Nexus-Setup-x.y.z.exe`, and attaches them to a GitHub Release. Installed AppImage and Windows copies update themselves. For that to work, the repo must be **public**.
 
-To build on a Windows PC yourself:
+To build yourself:
 
 ```bash
-npm run dist
+npm run dist:linux
+```
+
+```bash
+npm run dist:win
+```
+
+Run `dist:win` on Windows.
+
+### Installing on Debian / Ubuntu
+
+The `.deb` is the easiest option:
+
+```bash
+sudo apt install ./Nexus-1.0.0-amd64.deb
+```
+
+Then open **Nexus** from your app menu, or run `nexus`.
+
+The AppImage needs no install, but it needs FUSE 2:
+
+```bash
+sudo apt install libfuse2
+```
+
+```bash
+chmod +x Nexus-1.0.0-x86_64.AppImage
+```
+
+```bash
+./Nexus-1.0.0-x86_64.AppImage
 ```
 
 ## Project layout

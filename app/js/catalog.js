@@ -3,7 +3,7 @@
 // and updates show up without reinstalling the .exe. Falls back to the bundled copy offline.
 import { compareVersions } from './util.js';
 
-export let config = { name: 'TeshunXD', catalog: 'games/index.json', updateCheckMinutes: 15 };
+export let config = { name: 'Nexus', catalog: 'games/index.json', updateCheckMinutes: 15 };
 export let games = [];
 export let featured = [];
 export let catalogOrigin = 'local';

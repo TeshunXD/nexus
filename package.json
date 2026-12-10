@@ -1,8 +1,8 @@
 {
-  "name": "teshunxd-launcher",
-  "productName": "TeshunXD Launcher",
+  "name": "nexus",
+  "productName": "Nexus",
   "version": "1.0.0",
-  "description": "A Steam/Epic-style launcher for Scratch & TurboWarp games \u2014 web + Windows app.",
+  "description": "Nexus \u2014 a Steam/Epic-style launcher for Scratch & TurboWarp games (web, Linux, Windows).",
   "main": "desktop/main.js",
   "author": "TeshunXD",
   "license": "MIT",
@@ -13,8 +13,10 @@
     "add-game": "node tools/add-game.js",
     "release": "node tools/release-game.js",
     "catalog": "node tools/update-catalog.js",
-    "dist": "electron-builder --win --x64",
-    "dist:dir": "electron-builder --dir"
+    "dist": "electron-builder --linux",
+    "dist:dir": "electron-builder --dir",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win --x64"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
@@ -24,9 +26,9 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.teshunxd.launcher",
-    "productName": "TeshunXD Launcher",
-    "artifactName": "TeshunXD-Launcher-Setup-${version}.${ext}",
+    "appId": "com.teshunxd.nexus",
+    "productName": "Nexus",
+    "artifactName": "Nexus-${version}-${arch}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -46,7 +48,8 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "Nexus-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -54,23 +57,47 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "TeshunXD Launcher"
+      "shortcutName": "Nexus"
     },
     "mac": {
       "target": "dmg",
       "category": "public.app-category.games"
     },
     "linux": {
-      "target": "AppImage",
-      "category": "Game"
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Game",
+      "icon": "build/icon.png",
+      "executableName": "nexus",
+      "synopsis": "Game launcher for Scratch & TurboWarp games",
+      "maintainer": "TeshunXD",
+      "desktop": {
+        "entry": {
+          "Name": "Nexus",
+          "StartupWMClass": "Nexus"
+        }
+      }
     },
     "publish": [
       {
         "provider": "github",
         "owner": "TeshunXD",
-        "repo": "TeshunXD",
+        "repo": "nexus",
         "releaseType": "release"
       }
     ]
-  }
+  },
+  "homepage": "https://github.com/TeshunXD/nexus"
 }

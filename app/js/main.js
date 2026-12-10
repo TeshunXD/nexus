@@ -496,7 +496,7 @@ async function renderSettings() {
       ${toggle('reduceMotion', 'Reduce motion', 'Stops the store carousel from rotating automatically.')}
     </section>
     <section class="block"><h3>About</h3>
-      <div class="setting"><div><b>${esc(catalog.config.name)} Launcher</b><span id="about-line">${window.txd ? 'Desktop app' : 'Web version'} · catalog: ${catalog.catalogOrigin === 'remote' ? 'online' : 'bundled'}</span></div>
+      <div class="setting"><div><b>${esc(catalog.config.name)}</b><span id="about-line">${window.txd ? 'Desktop app' : 'Web version'} · catalog: ${catalog.catalogOrigin === 'remote' ? 'online' : 'bundled'}</span></div>
         ${window.txd ? '<button class="btn ghost" data-action="appupdate">Check for launcher update</button>' : ''}</div>
       <div class="setting"><div><b>Reset launcher</b><span>Uninstalls every game and clears play time, favorites and settings.</span></div><button class="btn danger" data-action="reset">Reset…</button></div>
     </section>
@@ -629,7 +629,7 @@ inst.events.on('failed', (j) => j.state === 'error' && toast(`<b>${esc(j.title)}
 (async function boot() {
   if (window.txd) document.documentElement.classList.add('is-desktop');
   const cfg = await catalog.loadConfig();
-  document.title = `${cfg.name} Launcher`;
+  document.title = cfg.name;
   $('#brand-name').textContent = cfg.name;
   view.innerHTML = '<div class="boot"><div class="spinner"></div></div>';
   await store.refreshInstalls();

@@ -1,4 +1,4 @@
-// TeshunXD Launcher — desktop shell (Electron).
+// Nexus — desktop shell (Electron).
 // Serves the same UI as the website from app:// and gives it real on-disk game installs,
 // plus self-updating of the launcher itself through GitHub Releases.
 const { app, BrowserWindow, protocol, net, ipcMain, shell, Menu, session } = require('electron');
@@ -20,7 +20,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 980, minHeight: 620,
     backgroundColor: '#0a0c11',
-    title: 'TeshunXD Launcher',
+    title: 'Nexus',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     titleBarStyle: 'hidden',
     titleBarOverlay: process.platform === 'darwin' ? true : { color: '#0a0c11', symbolColor: '#a4adbe', height: 56 },
@@ -98,7 +98,7 @@ ipcMain.handle('reveal', async (_e, id) => {
   shell.openPath(p);
 });
 ipcMain.handle('app:version', () => app.getVersion());
-ipcMain.on('app:playing', (_e, title) => { win?.setTitle(title ? `${title} — TeshunXD Launcher` : 'TeshunXD Launcher'); });
+ipcMain.on('app:playing', (_e, title) => { win?.setTitle(title ? `${title} — Nexus` : 'Nexus'); });
 
 // ---------------------------------------------------------------- launcher self-update (GitHub Releases)
 let autoUpdater = null;
