@@ -1,0 +1,19 @@
+// Used only when Nexus is deployed as a Cloudflare Worker (Workers Builds / `npx wrangler deploy`).
+// A Cloudflare Pages project ignores this file because it has no "pages_build_output_dir".
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nexus",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./app",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "nexus", "database_id": "61feaa26-6b3b-440b-a479-7d2cb3406575" }
+  ],
+  "r2_buckets": [
+    { "binding": "CLIPS", "bucket_name": "nexus-clips" }
+  ]
+}
