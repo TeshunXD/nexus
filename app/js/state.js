@@ -39,3 +39,13 @@ export function toggleFavorite(id) {
 export function setSetting(k, v) { state.settings[k] = v; save(); }
 export function setProfileName(name) { state.profile.name = name.trim().slice(0, 24) || 'Player'; save(); }
 export function resetAll() { localStorage.removeItem(KEY); }
+// Adopt play stats saved on the account (from other devices): keep the larger numbers.
+export function mergeStats(games = []) {
+  let dirty = false;
+  for (const g of games) {
+    const s = stats(g.gameId);
+    const next = { playtime: Math.max(s.playtime, g.playtime || 0), lastPlayed: Math.max(s.lastPlayed, g.lastPlayed || 0), launches: Math.max(s.launches, g.launches || 0) };
+    if (next.playtime !== s.playtime || next.lastPlayed !== s.lastPlayed || next.launches !== s.launches) { state.stats[g.gameId] = next; dirty = true; }
+  }
+  if (dirty) save();
+}

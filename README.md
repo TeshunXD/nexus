@@ -77,7 +77,27 @@ Commit and push. Every launcher that has the game installed sees **Update availa
 1. In the repo, go to **Settings → Pages → Source** and pick **GitHub Actions**.
 2. Push to `main`. `.github/workflows/pages.yml` deploys the `app/` folder to `https://teshunxd.github.io/nexus/`.
 
-The desktop app loads its game list from this URL (`remoteBase` in `app/config.json`). That means new games and updates reach `.exe` users without a new installer. Without internet, it falls back to the games bundled inside it.
+The desktop app loads its game list from this URL (`remoteBases` in `app/config.json`). That means new games and updates reach `.exe` users without a new installer. Without internet, it falls back to the games bundled inside it.
+
+### Accounts and friends (Cloudflare Pages + D1)
+Sign-in, friends, online status and synced play time run on Cloudflare (free plan). GitHub Pages can only host files, so the website works there without accounts.
+
+1. In the Cloudflare dashboard go to **Workers & Pages → Create → Pages → Connect to Git** and pick `TeshunXD/nexus`.
+   - Framework preset: **None**
+   - Build command: leave empty
+   - Build output directory: `app`
+2. Go to **Storage & Databases → D1 → Create database** and name it `nexus`.
+3. Open the Pages project, then **Settings → Bindings → Add → D1 database**. Variable name `DB`, database `nexus`. Save, then **Deployments → Retry deployment** on the latest one.
+4. Open `https://<your-project>.pages.dev/api/health`. It should say `"ok":true`.
+5. For the desktop app, add `https://<your-project>.pages.dev/` to `remoteBases` in `app/config.json` (or set `apiBase` to `https://<your-project>.pages.dev/api/`).
+
+The tables are created automatically on the first request. The server code is `functions/api/[[path]].js`. Passwords are stored as salted PBKDF2 hashes, and 8 wrong passwords lock an account for 10 minutes.
+
+To try it locally (needs `npx wrangler`):
+
+```bash
+npx wrangler pages dev app --d1 DB=nexus-local
+```
 
 ### Desktop apps (Linux + Windows)
 1. Bump `"version"` in `package.json` and push to `main`.
@@ -129,6 +149,7 @@ app/                 the launcher UI (static site, no build step)
   player.html        runs Scratch projects (TurboWarp scaffolding)
   games/index.json   which games exist + which are featured
   games/<id>/        one folder per game
+functions/api/       accounts + friends API (Cloudflare Pages Functions + D1)
 desktop/             Electron shell (main.js, preload.js)
 tools/               add-game, release, catalog check, local server
 tools/demos/         generators for the 3 demo games, art and trailers

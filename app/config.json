@@ -2,6 +2,7 @@
   "name": "Nexus",
   "tagline": "Games built in Scratch & TurboWarp",
   "catalog": "games/index.json",
+  "apiBase": "",
   "remoteBases": [
     "https://teshunxd.github.io/nexus/"
   ],

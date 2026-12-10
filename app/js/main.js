@@ -6,6 +6,7 @@ import { installs } from './storage.js';
 import * as inst from './installer.js';
 import * as state from './state.js';
 import * as player from './player.js';
+import * as account from './account.js';
 
 const view = $('#view');
 const I = {
@@ -29,6 +30,12 @@ const I = {
   chevL: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
   chevR: '<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>',
   film: '<svg viewBox="0 0 24 24" class="fill"><path d="M8 5.5v13l11-6.5z"/></svg>',
+  userPlus: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/></svg>',
+  users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>',
+  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.4 4-6.5 8-6.5s7.2 2.1 8 6.5"/></svg>',
+  out: '<svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" class="fill"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
 };
 
 // ---------------------------------------------------------------- toasts / modal
@@ -94,7 +101,7 @@ function statusPill(id) {
 }
 
 // ---------------------------------------------------------------- router
-const routes = { store: renderStore, game: renderGamePage, library: renderLibrary, downloads: renderDownloads, settings: renderSettings, search: renderSearch };
+const routes = { store: renderStore, game: renderGamePage, library: renderLibrary, downloads: renderDownloads, settings: renderSettings, search: renderSearch, friends: renderFriends, profile: renderProfile };
 let route = { name: 'store', arg: null };
 
 function parseHash() {
@@ -106,7 +113,7 @@ function render({ keepScroll = false } = {}) {
   const top = view.scrollTop;
   const libScroll = $('.lib-list')?.scrollTop;
   route = parseHash();
-  $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (route.name === 'game' ? 'store' : route.name)));
+  $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === ({ game: 'store', profile: 'friends' }[route.name] || route.name)));
   routes[route.name](route.arg);
   if (keepScroll) { view.scrollTop = top; if (libScroll != null && $('.lib-list')) $('.lib-list').scrollTop = libScroll; }
   renderChrome();
@@ -119,7 +126,7 @@ function refresh() {
   rerenderQueued = true;
   requestAnimationFrame(() => {
     rerenderQueued = false;
-    if (document.activeElement?.matches?.('input[type="search"], input[type="text"]') && view.contains(document.activeElement)) {
+    if (document.activeElement?.matches?.('input[type="search"], input[type="text"], textarea') && view.contains(document.activeElement)) {
       renderChrome(); return; // don't steal focus while typing
     }
     render({ keepScroll: true });
@@ -150,8 +157,274 @@ function renderChrome() {
   const badge = n || ups;
   $('#dl-badge').hidden = !badge; $('#dl-badge').textContent = badge;
   $('#nav-dl-count').hidden = !badge; $('#nav-dl-count').textContent = badge;
-  const name = state.get().profile.name;
-  $('#profile-name').textContent = name; $('#avatar').textContent = name[0]?.toUpperCase() || 'P';
+  const me = account.me;
+  const name = me ? me.displayName : account.available ? 'Sign in' : state.get().profile.name;
+  $('#profile-name').textContent = name;
+  const av = $('#avatar');
+  av.innerHTML = me ? esc(initial(me.displayName)) : account.available ? I.user : esc(initial(name));
+  av.style.background = me ? me.avatarColor : '';
+  av.style.color = me ? '#16171a' : '';
+  const reqs = account.pendingCount();
+  $('#nav-friend-count').hidden = !reqs; $('#nav-friend-count').textContent = reqs;
+}
+
+// ---------------------------------------------------------------- accounts: shared bits
+const initial = (n) => (String(n || '?').trim()[0] || '?').toUpperCase();
+function avatarHTML(u, size = 40) {
+  return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;background:${esc(u.avatarColor)};color:#16171a">${esc(initial(u.displayName))}</span>`;
+}
+function presence(u) {
+  if (u.playing) {
+    const g = getGame(u.playing);
+    return { cls: 'playing', text: `Playing ${g ? g.title : 'a game'}` };
+  }
+  if (u.online) return { cls: 'online', text: 'Online' };
+  return { cls: 'offline', text: u.lastSeen ? `Last online ${timeAgo(u.lastSeen).toLowerCase()}` : 'Offline' };
+}
+function personRow(u, actionsHTML = '') {
+  const p = presence(u);
+  return `
+    <div class="person ${p.cls}">
+      <a class="person-id" href="#/profile/${encodeURIComponent(u.username)}">
+        <span class="person-av">${avatarHTML(u, 40)}<i class="presence-dot"></i></span>
+        <span class="person-text"><b>${esc(u.displayName)}</b><span>${esc(p.text)}</span></span>
+      </a>
+      <div class="person-actions">${actionsHTML}</div>
+    </div>`;
+}
+function relationButton(u, rel) {
+  if (rel === 'friends') return '<span class="rel-note">Friends</span>';
+  if (rel === 'outgoing') return `<button class="btn sm ghost" data-action="frcancel" data-uid="${u.id}">Cancel request</button>`;
+  if (rel === 'incoming') return `<button class="btn sm primary" data-action="fraccept" data-uid="${u.id}">Accept</button>`;
+  if (rel === 'self') return '';
+  return `<button class="btn sm" data-action="fradd" data-user="${esc(u.username)}">${I.userPlus}Add friend</button>`;
+}
+
+function accountMenu() {
+  const m = $('#account-menu');
+  const me = account.me;
+  m.innerHTML = me ? `
+    <div class="am-head">${avatarHTML(me, 36)}<div><b>${esc(me.displayName)}</b><span>@${esc(me.username)}</span></div></div>
+    <button data-action="goto" data-href="#/profile/${encodeURIComponent(me.username)}">${I.user}View profile</button>
+    <button data-action="goto" data-href="#/friends">${I.users}Friends</button>
+    <button data-action="goto" data-href="#/settings">${I.gear}Settings</button>
+    <hr><button data-action="signout">${I.out}Sign out</button>` : '';
+  return m;
+}
+
+function authModal(mode = 'signin') {
+  if (!account.available) {
+    toast('Accounts aren’t available right now. Check your connection and try again.', { kind: 'error' });
+    return;
+  }
+  const root = $('#modal-root');
+  const draw = () => {
+    root.innerHTML = `
+      <div class="modal-backdrop"><form class="modal auth" role="dialog" aria-modal="true" novalidate>
+        <div class="auth-tabs">
+          <button type="button" class="${mode === 'signin' ? 'on' : ''}" data-mode="signin">Sign in</button>
+          <button type="button" class="${mode === 'register' ? 'on' : ''}" data-mode="register">Create account</button>
+        </div>
+        <p class="auth-lede">${mode === 'signin' ? 'Sign in to see your friends and keep your play time on every device.' : 'One account for the Nexus website and desktop app.'}</p>
+        <label class="field"><span>Username</span><input class="input" name="username" autocomplete="username" maxlength="20" required></label>
+        ${mode === 'register' ? '<label class="field"><span>Display name <em>optional</em></span><input class="input" name="displayName" maxlength="32" autocomplete="nickname"></label>' : ''}
+        <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="${mode === 'signin' ? 'current-password' : 'new-password'}" required></label>
+        ${mode === 'register' ? '<p class="field-hint">Usernames are 3–20 letters, numbers or underscores. Passwords need at least 8 characters.</p>' : ''}
+        <p class="form-error" role="alert" hidden></p>
+        <div class="modal-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary" type="submit">${mode === 'signin' ? 'Sign in' : 'Create account'}</button></div>
+      </form></div>`;
+    const form = root.querySelector('form');
+    form.username.focus();
+    root.querySelector('.modal-backdrop').addEventListener('mousedown', (e) => { if (e.target.classList.contains('modal-backdrop')) root.innerHTML = ''; });
+    form.querySelector('[data-close]').onclick = () => { root.innerHTML = ''; };
+    form.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { mode = b.dataset.mode; draw(); }; });
+    form.addEventListener('keydown', (e) => { if (e.key === 'Escape') root.innerHTML = ''; });
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const err = form.querySelector('.form-error');
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true; err.hidden = true;
+      try {
+        const u = mode === 'signin'
+          ? await account.signIn(form.username.value, form.password.value)
+          : await account.register(form.username.value, form.password.value, form.displayName.value);
+        root.innerHTML = '';
+        toast(mode === 'signin' ? `Signed in as <b>${esc(u.displayName)}</b>` : `Welcome to Nexus, <b>${esc(u.displayName)}</b>`, { kind: 'ok', icon: I.check });
+        refresh();
+      } catch (ex) {
+        err.textContent = ex.message; err.hidden = false; submit.disabled = false;
+      }
+    };
+  };
+  draw();
+}
+
+function editProfileModal() {
+  const me = account.me;
+  const colors = ['#f5a524', '#4f8cff', '#e5484d', '#30a46c', '#8e4ec6', '#12a594', '#d6409f', '#f76b15'];
+  const root = $('#modal-root');
+  root.innerHTML = `
+    <div class="modal-backdrop"><form class="modal auth" role="dialog" aria-modal="true">
+      <h3>Edit profile</h3>
+      <label class="field"><span>Display name</span><input class="input" name="displayName" maxlength="32" value="${esc(me.displayName)}"></label>
+      <label class="field"><span>About you <em>optional</em></span><textarea class="input" name="bio" maxlength="160" rows="3">${esc(me.bio || '')}</textarea></label>
+      <div class="field"><span>Avatar color</span><div class="swatches">${colors.map((c) => `<label><input type="radio" name="avatarColor" value="${c}" ${c === me.avatarColor ? 'checked' : ''}><i style="background:${c}"></i></label>`).join('')}</div></div>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary" type="submit">Save profile</button></div>
+    </form></div>`;
+  const form = root.querySelector('form');
+  form.querySelector('[data-close]').onclick = () => { root.innerHTML = ''; };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await account.updateProfile({ displayName: form.displayName.value, bio: form.bio.value, avatarColor: form.avatarColor.value });
+      profileCache.delete(me.username.toLowerCase());
+      root.innerHTML = '';
+      toast('Profile saved', { kind: 'ok', icon: I.check });
+      refresh();
+    } catch (ex) { const err = form.querySelector('.form-error'); err.textContent = ex.message; err.hidden = false; }
+  };
+}
+
+// ---------------------------------------------------------------- FRIENDS
+let friendQuery = '', friendResults = null, searchTimer = null;
+function renderFriends() {
+  if (!account.available) {
+    view.innerHTML = `<div class="page empty"><div class="empty-icon">${I.users}</div><h2>Friends aren’t available</h2>
+      <p class="muted narrow">Nexus can’t reach its account server. Check your connection. If you run this site yourself, connect the account database (see the README).</p></div>`;
+    return;
+  }
+  if (!account.me) {
+    view.innerHTML = `<div class="page empty"><div class="empty-icon">${I.users}</div><h2>Play with friends</h2>
+      <p class="muted narrow">Sign in to add friends, see who’s online and what they’re playing.</p>
+      <div class="row gap"><button class="btn primary lg" data-action="signin">Sign in</button><button class="btn lg" data-action="register">Create account</button></div></div>`;
+    return;
+  }
+  const { friends, incoming, outgoing } = account.friends;
+  const groups = [
+    ['Playing now', friends.filter((f) => f.playing)],
+    ['Online', friends.filter((f) => f.online && !f.playing)],
+    ['Offline', friends.filter((f) => !f.online)],
+  ].filter(([, l]) => l.length);
+  view.innerHTML = `
+  <div class="page friends">
+    <div class="page-head"><h1>Friends</h1><span class="muted">${account.onlineCount()} of ${friends.length} online</span></div>
+    <section class="block add-friend">
+      <h3>Add a friend</h3>
+      <label class="topbar-search wide"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="friend-q" placeholder="Search by username or display name" autocomplete="off" value="${esc(friendQuery)}"></label>
+      <div id="friend-results">${friendResultsHTML()}</div>
+    </section>
+    ${incoming.length ? `<section class="block"><h3>Friend requests <span class="muted">(${incoming.length})</span></h3><div class="people">${incoming.map((u) => personRow(u, `
+      <button class="btn sm primary" data-action="fraccept" data-uid="${u.id}">Accept</button>
+      <button class="btn sm ghost" data-action="frdecline" data-uid="${u.id}">Decline</button>`)).join('')}</div></section>` : ''}
+    ${outgoing.length ? `<section class="block"><h3>Sent requests <span class="muted">(${outgoing.length})</span></h3><div class="people">${outgoing.map((u) => personRow(u, `
+      <button class="btn sm ghost" data-action="frcancel" data-uid="${u.id}">Cancel request</button>`)).join('')}</div></section>` : ''}
+    ${groups.map(([title, list]) => `<section class="block"><h3>${title} <span class="muted">(${list.length})</span></h3><div class="people">${list.map((u) => personRow(u, `
+      ${u.playing && getGame(u.playing) ? `<a class="btn sm ghost" href="#/game/${u.playing}">View game</a>` : ''}
+      <div class="menu-wrap"><button class="icon-btn" data-action="menu" title="More">${I.dots}</button>
+        <div class="menu" hidden><button data-action="goto" data-href="#/profile/${encodeURIComponent(u.username)}">${I.user}View profile</button>
+        <hr><button class="danger" data-action="frremove" data-uid="${u.id}" data-name="${esc(u.displayName)}">${I.x}Remove friend</button></div></div>`)).join('')}</div></section>`).join('')}
+    ${!friends.length && !incoming.length && !outgoing.length ? `<div class="dl-empty friends-empty">No friends yet. Search for someone’s username above to send a request.</div>` : ''}
+  </div>`;
+}
+
+function friendResultsHTML() {
+  if (friendResults === null) return '';
+  if (friendResults === 'loading') return '<div class="people-note">Searching…</div>';
+  if (typeof friendResults === 'string') return `<div class="people-note err">${esc(friendResults)}</div>`;
+  if (!friendResults.length) return `<div class="people-note">No one called “${esc(friendQuery)}”.</div>`;
+  return `<div class="people">${friendResults.map((u) => personRow(u, relationButton(u, u.relationship))).join('')}</div>`;
+}
+function paintFriendResults() { const el = $('#friend-results'); if (el) el.innerHTML = friendResultsHTML(); }
+function searchFriends(q) {
+  friendQuery = q;
+  clearTimeout(searchTimer);
+  if (q.trim().length < 2) { friendResults = null; paintFriendResults(); return; }
+  friendResults = 'loading'; paintFriendResults();
+  searchTimer = setTimeout(async () => {
+    try {
+      const users = await account.searchUsers(q.trim());
+      if (q === friendQuery) friendResults = users;
+    } catch (e) { friendResults = e.message; }
+    paintFriendResults();
+  }, 250);
+}
+
+// ---------------------------------------------------------------- PROFILE
+const profileCache = new Map(); // username(lowercase) -> { data, at }
+let profileLoading = null;
+function renderProfile(username) {
+  if (!username) { location.hash = account.me ? `#/profile/${encodeURIComponent(account.me.username)}` : '#/friends'; return; }
+  const key = username.toLowerCase();
+  const cached = profileCache.get(key);
+  if ((!cached || Date.now() - cached.at > 30e3) && profileLoading !== key && account.available) {
+    profileLoading = key;
+    account.getProfile(username)
+      .then((data) => profileCache.set(key, { data, at: Date.now() }))
+      .catch((e) => profileCache.set(key, { error: e.message, at: Date.now() }))
+      .finally(() => { profileLoading = null; if (route.name === 'profile') refresh(); });
+  }
+  if (!cached) {
+    view.innerHTML = account.available ? '<div class="boot"><div class="spinner"></div></div>'
+      : '<div class="page empty"><h2>Profiles aren’t available</h2><p class="muted">Nexus can’t reach its account server.</p></div>';
+    return;
+  }
+  if (cached.error) { view.innerHTML = `<div class="page empty"><h2>${esc(cached.error)}</h2><a class="btn" href="#/friends">Back to friends</a></div>`; return; }
+  const { user: u0, friendCount, games: played } = cached.data;
+  const self = account.me && account.me.id === u0.id;
+  const u = self ? { ...u0, ...account.me } : u0;
+  // relationship + presence: prefer the live friends list over the cached profile
+  const live = account.friends.friends.find((f) => f.id === u.id);
+  const rel = self ? 'self' : live ? 'friends' : account.friends.incoming.some((f) => f.id === u.id) ? 'incoming'
+    : account.friends.outgoing.some((f) => f.id === u.id) ? 'outgoing' : cached.data.relationship === 'friends' ? 'none' : cached.data.relationship;
+  const p = presence(live || u);
+  const known = played.filter((s) => getGame(s.gameId));
+  const total = played.reduce((n, s) => n + (s.playtime || 0), 0);
+  view.innerHTML = `
+  <div class="page profile-page">
+    <header class="pf-head ${p.cls}">
+      <span class="person-av">${avatarHTML(u, 96)}<i class="presence-dot"></i></span>
+      <div class="pf-id">
+        <h1>${esc(u.displayName)}</h1>
+        <div class="pf-handle">@${esc(u.username)}</div>
+        <div class="pf-status">${esc(p.text)}</div>
+      </div>
+      <div class="pf-actions">
+        ${self ? `<button class="btn" data-action="editprofile">${I.edit}Edit profile</button>`
+          : !account.me ? `<button class="btn primary" data-action="signin">Sign in to add friend</button>`
+          : rel === 'friends' ? `<button class="btn ghost" data-action="frremove" data-uid="${u.id}" data-name="${esc(u.displayName)}">${I.check}Friends</button>`
+          : relationButton(u, rel).replace(/btn sm/g, 'btn')}
+      </div>
+    </header>
+    ${u.bio ? `<p class="pf-bio">${esc(u.bio)}</p>` : ''}
+    <div class="pf-stats">
+      <div><b>${formatDuration(total)}</b><span>played on Nexus</span></div>
+      <div><b>${played.length}</b><span>game${played.length === 1 ? '' : 's'} played</span></div>
+      <div><b>${friendCount}</b><span>friend${friendCount === 1 ? '' : 's'}</span></div>
+      <div><b>${esc(formatDate(new Date(u.createdAt).toISOString().slice(0, 10)))}</b><span>member since</span></div>
+    </div>
+    <section class="block"><h3>Recently played</h3>
+      ${known.length ? `<div class="pf-games">${known.map((s) => { const g = getGame(s.gameId); return `
+        <a class="pf-game" href="#/game/${g.id}">
+          <img src="${esc(g.media.capsule)}" alt="" loading="lazy">
+          <div><b>${esc(g.title)}</b><span>${formatDuration(s.playtime)} played</span><span>Last played ${timeAgo(s.lastPlayed).toLowerCase()}</span></div>
+        </a>`; }).join('')}</div>` : `<div class="dl-empty">${self ? 'Games you play show up here.' : 'No games played yet.'}</div>`}
+    </section>
+  </div>`;
+}
+
+function friendsWhoPlayHTML(id) {
+  if (!account.me) return '';
+  const list = account.friendsWhoPlay(id);
+  if (!list.length) return '';
+  const now = list.filter((f) => f.playing === id);
+  return `<div class="side-card">
+    <h5>Friends who play</h5>
+    ${now.length ? `<p class="fwp-now">${now.length === 1 ? `${esc(now[0].displayName)} is playing now` : `${now.length} friends are playing now`}</p>` : ''}
+    <div class="fwp">${list.slice(0, 8).map((f) => { const s = f.games?.find((x) => x.gameId === id); return `
+      <a class="fwp-row" href="#/profile/${encodeURIComponent(f.username)}">${avatarHTML(f, 28)}<b>${esc(f.displayName)}</b><span>${f.playing === id ? 'Playing' : s ? formatDuration(s.playtime) : ''}</span></a>`; }).join('')}</div>
+  </div>`;
 }
 
 // ---------------------------------------------------------------- STORE
@@ -268,6 +541,7 @@ function renderGamePage(id) {
           ${inst.isInstalled(id) ? `<a class="btn block ghost" href="#/library/${id}">View in library</a>` : ''}
           <button class="btn block ghost ${state.isFavorite(id) ? 'on' : ''}" data-action="fav" data-id="${id}">${I.star}${state.isFavorite(id) ? 'Favorited' : 'Add to favorites'}</button>
         </div>
+        ${friendsWhoPlayHTML(id)}
         <div class="side-card">
           <dl class="facts">
             <div><dt>Developer</dt><dd>${esc(g.developer)}</dd></div>
@@ -481,9 +755,18 @@ async function renderSettings() {
   view.innerHTML = `
   <div class="page settings">
     <div class="page-head"><h1>Settings</h1></div>
-    <section class="block"><h3>Profile</h3>
-      <label class="setting"><div><b>Display name</b><span>Shown in the launcher and passed to games as the Scratch username.</span></div>
-      <input type="text" class="input" id="profile-input" value="${esc(state.get().profile.name)}" maxlength="24"></label>
+    <section class="block"><h3>Account</h3>
+      ${account.me ? `
+      <div class="setting"><div><b>${esc(account.me.displayName)}</b><span>Signed in as @${esc(account.me.username)}. Play time syncs to your account.</span></div>
+        <div class="row gap"><button class="btn ghost" data-action="editprofile">Edit profile</button><button class="btn ghost" data-action="signout">Sign out</button></div></div>`
+      : account.available ? `
+      <div class="setting"><div><b>Not signed in</b><span>Sign in to add friends and keep your play time on every device.</span></div>
+        <div class="row gap"><button class="btn ghost" data-action="register">Create account</button><button class="btn primary" data-action="signin">Sign in</button></div></div>
+      <label class="setting"><div><b>Display name</b><span>Used while you’re signed out.</span></div>
+        <input type="text" class="input" id="profile-input" value="${esc(state.get().profile.name)}" maxlength="24"></label>`
+      : `
+      <label class="setting"><div><b>Display name</b><span>Accounts are offline right now, so this name is only saved on this device.</span></div>
+        <input type="text" class="input" id="profile-input" value="${esc(state.get().profile.name)}" maxlength="24"></label>`}
     </section>
     <section class="block"><h3>Downloads &amp; updates</h3>
       ${toggle('autoUpdate', 'Automatically update games', 'New versions download in the background as soon as they are published.')}
@@ -513,7 +796,8 @@ async function renderSettings() {
 // ---------------------------------------------------------------- actions
 async function doPlay(id) {
   try {
-    await player.launch(id, { onExit: () => refresh() });
+    await player.launch(id, { onExit: () => { account.setPlaying(null); account.syncStats(); refresh(); } });
+    account.setPlaying(id);
   } catch (e) { toast(esc(e.message), { kind: 'error' }); }
 }
 
@@ -540,6 +824,22 @@ const actions = {
     if (r.ok) toast(`<b>All files verified</b>${r.upToDate ? '' : '<br>An update is also available.'}`, { kind: 'ok', icon: I.shield });
     else toast(`<b>${esc(r.reason)}</b><br>The game will be re-downloaded.`, { kind: 'error' }), inst.enqueue(b.dataset.id, 'install');
   },
+  account: (b) => {
+    if (!account.me) { authModal('signin'); return; }
+    const m = accountMenu(); m.hidden = !m.hidden;
+  },
+  signin: () => authModal('signin'),
+  register: () => authModal('register'),
+  signout: async () => { await account.signOut(); toast('Signed out', { icon: I.out }); refresh(); },
+  editprofile: () => editProfileModal(),
+  fradd: (b) => friendDo(b, () => account.sendRequest(b.dataset.user), (r) => r.relationship === 'friends' ? `You and <b>${esc(r.user.displayName)}</b> are now friends` : `Friend request sent to <b>${esc(r.user.displayName)}</b>`),
+  fraccept: (b) => friendDo(b, () => account.accept(+b.dataset.uid), () => 'Friend request accepted'),
+  frdecline: (b) => friendDo(b, () => account.decline(+b.dataset.uid), () => 'Friend request declined'),
+  frcancel: (b) => friendDo(b, () => account.removeFriend(+b.dataset.uid), () => 'Friend request cancelled'),
+  frremove: async (b) => {
+    if (!(await confirmModal({ title: `Remove ${b.dataset.name}?`, body: `<p>You’ll be removed from each other’s friends lists. You can send a new request later.</p>`, confirm: 'Remove friend', danger: true }))) return;
+    friendDo(b, () => account.removeFriend(+b.dataset.uid), () => `Removed <b>${esc(b.dataset.name)}</b> from friends`);
+  },
   reveal: (b) => window.txd?.reveal(b.dataset.id),
   openfolder: () => window.txd?.reveal(),
   appupdate: () => window.txd?.checkAppUpdate(),
@@ -558,10 +858,22 @@ const actions = {
   },
 };
 
+async function friendDo(b, run, message) {
+  b.disabled = true;
+  try {
+    const r = await run();
+    toast(message(r), { kind: 'ok', icon: I.users });
+    profileCache.clear();
+    if (Array.isArray(friendResults)) { searchFriends(friendQuery); }
+    refresh();
+  } catch (e) { toast(esc(e.message), { kind: 'error' }); b.disabled = false; }
+}
+
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (!e.target.closest('.menu-wrap')) $$('.menu').forEach((m) => { m.hidden = true; });
   if (!b) return;
+  if (b.closest('.menu')) b.closest('.menu').hidden = true;
   const fn = actions[b.dataset.action];
   if (fn) { e.preventDefault(); fn(b); }
 });
@@ -579,6 +891,7 @@ document.addEventListener('input', (e) => {
     render({ keepScroll: true });
     const inp = $('#lib-q'); inp.focus(); inp.setSelectionRange(pos, pos);
   }
+  if (e.target.id === 'friend-q') searchFriends(e.target.value);
   if (e.target.id === 'global-search') {
     const q = e.target.value;
     if (q.trim()) { history.replaceState(null, '', `#/search/${encodeURIComponent(q)}`); render(); }
@@ -638,6 +951,8 @@ inst.events.on('failed', (j) => j.state === 'error' && toast(`<b>${esc(j.title)}
     return;
   }
   render();
+  account.events.on('change', refresh);
+  account.init(cfg);
   checkForUpdates();
   setInterval(() => checkForUpdates(), Math.max(1, cfg.updateCheckMinutes || 15) * 60e3);
   window.txd?.onAppUpdate?.((msg) => toast(esc(msg.text), { icon: I.update, kind: msg.kind || '', timeout: 8000,

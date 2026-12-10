@@ -61,7 +61,7 @@ function allowRemoteCatalog() {
   let hosts;
   try {
     const cfg = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'config.json'), 'utf8'));
-    hosts = [].concat(cfg.remoteBases || cfg.remoteBase || []).map((u) => new URL(u).host);
+    hosts = [...new Set([].concat(cfg.remoteBases || cfg.remoteBase || [], cfg.apiBase || []).map((u) => new URL(u).host))];
   } catch { return; }
   if (!hosts.length) return;
   session.defaultSession.webRequest.onHeadersReceived({ urls: hosts.map((h) => `https://${h}/*`) }, (details, cb) => {
