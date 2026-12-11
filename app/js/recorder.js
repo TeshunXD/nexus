@@ -30,7 +30,26 @@ export function captureStream(iframe, fps = 30) {
       audio = true;
     } catch (e) { console.warn('No game audio in clips:', e); }
   }
-  return { stream, audio };
+  // Godot: the page's audio hook (godot.js) hands over each sound output as a MediaStream. Godot may
+  // only start its sound after the first click, so mix those into a track that exists from the start.
+  let dispose = () => {};
+  const hub = !audio && w.__nexusAudio;
+  if (hub) {
+    try {
+      const mix = new AudioContext();
+      const dest = mix.createMediaStreamDestination();
+      const add = (s) => { try { mix.createMediaStreamSource(s).connect(dest); } catch (e) { console.warn(e); } };
+      hub.streams.forEach(add);
+      hub.onStream = add;
+      const wake = () => { if (mix.state === 'suspended') mix.resume().catch(() => {}); };
+      wake();
+      for (const t of [w, window]) { t.addEventListener('pointerdown', wake, true); t.addEventListener('keydown', wake, true); }
+      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      audio = true;
+      dispose = () => { hub.onStream = null; mix.close().catch(() => {}); };
+    } catch (e) { console.warn('No game audio in clips:', e); }
+  }
+  return { stream, audio, dispose };
 }
 
 class Take {
@@ -68,6 +87,7 @@ export class GameCapture {
     const cap = captureStream(iframe, fps);
     if (!cap) throw new Error('This game can’t be recorded.');
     this.stream = cap.stream;
+    this.dispose = cap.dispose;
     this.mime = pickMime(cap.audio);
     this.replaySeconds = replaySeconds;
     this.slots = [null, null];
@@ -119,5 +139,6 @@ export class GameCapture {
     clearInterval(this.timer); this.timer = null;
     this.slots.forEach((s) => s?.discard());
     this.slots = [null, null];
+    this.dispose?.();
   }
 }

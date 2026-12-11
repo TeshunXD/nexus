@@ -80,7 +80,9 @@ function normalize(g, base) {
     ...g,
     source: {
       ...source,
-      url: source.type === 'scratch' ? null : u(source.file || (source.type === 'html' ? 'index.html' : 'game.sb3')),
+      url: source.type === 'scratch' ? null
+        : source.type === 'godot' ? u(source.dir || 'build/')
+        : u(source.file || (source.type === 'html' ? 'index.html' : 'game.sb3')),
     },
     changelog,
     stage: { width: 480, height: 360, ...(g.stage || {}) },

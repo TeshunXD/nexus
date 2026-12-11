@@ -3,6 +3,7 @@
 import { backend, installs, refreshInstalls } from './storage.js';
 import { games, getGame } from './catalog.js';
 import { Emitter, compareVersions, sha256 } from './util.js';
+import * as godot from './godot.js';
 
 export const events = new Emitter();
 export const queue = [];          // pending + active jobs
@@ -56,6 +57,7 @@ export function moveToTop(id) {
 export function updateAll() { updatesAvailable().forEach((g) => enqueue(g.id, 'update')); }
 
 export async function uninstall(id) {
+  if (installs.get(id)?.sourceType === 'godot') await godot.removeFiles(id);
   await backend.remove(id);
   await refreshInstalls();
   events.emit('change');
@@ -67,6 +69,11 @@ export async function verify(id) {
   if (!m) return { ok: false, reason: 'Not installed' };
   const data = await backend.getData(id);
   if (data == null) return { ok: false, reason: 'Game files are missing' };
+  if (m.sourceType === 'godot') {
+    let manifest = {}; try { manifest = JSON.parse(data); } catch {}
+    if (!(await godot.verify(id, m.version, manifest))) return { ok: false, reason: 'Game files are missing' };
+    return { ok: true, upToDate: !hasUpdate(id), game: g };
+  }
   if (m.sha256 && typeof data !== 'string') {
     const h = await sha256(data);
     if (h && h !== m.sha256) return { ok: false, reason: 'Files are corrupted' };
@@ -103,6 +110,20 @@ async function run(job) {
   job.state = 'downloading';
   job.startedAt = performance.now();
   events.emit('change');
+
+  if (g.source.type === 'godot') {
+    if (!godot.supported()) throw new Error(window.txd ? 'Godot games play on the Nexus website, not in the desktop app' : 'This browser can’t store Godot games (it blocks service workers)');
+    const manifest = await godot.install(g, g.version, job, download);
+    job.state = 'installing';
+    events.emit('change');
+    const prev = installs.get(job.id);
+    await backend.put({
+      id: g.id, version: g.version, size: g.source.files.reduce((a, f) => a + f.size, 0), sha256: null, sourceType: 'godot',
+      installedAt: prev?.installedAt || Date.now(), updatedAt: Date.now(),
+    }, JSON.stringify(manifest));
+    await refreshInstalls();
+    return;
+  }
 
   let data;
   if (g.source.type === 'scratch') data = await downloadScratchProject(g.source.projectId, job);

@@ -1,11 +1,13 @@
 // Runs a game in a full-window overlay. Scratch/TurboWarp projects run inside player.html
-// (TurboWarp's scaffolding runtime); packaged HTML games run in a sandboxed frame.
-import { backend } from './storage.js';
+// (TurboWarp's scaffolding runtime); packaged HTML games run in a sandboxed frame; Godot games run
+// from their installed folder (served by the service worker, see godot.js).
+import { backend, installs } from './storage.js';
 import { getGame } from './catalog.js';
 import * as state from './state.js';
 import { esc, $ } from './util.js';
 import { GameCapture } from './recorder.js';
 import * as clips from './clips.js';
+import * as godot from './godot.js';
 
 let current = null;
 
@@ -16,6 +18,18 @@ export async function launch(id, { onExit, onClip } = {}) {
   const g = getGame(id);
   const data = await backend.getData(id);
   if (data == null) throw new Error('Game files are missing — try reinstalling.');
+  let godotUrl = null;
+  if (g.source.type === 'godot') {
+    if (!(await godot.ready())) throw new Error('Godot games need the Nexus website in a regular browser window. Reload the page and try again.');
+    const m = installs.get(id);
+    godotUrl = godot.playBase(id, m.version) + (JSON.parse(data).entry || g.source.entry);
+    if (g.source.threads) {
+      // Threaded exports need cross-origin isolation, which only a page of their own can have.
+      state.recordLaunch(id);
+      if (!window.open(godotUrl, '_blank')) throw new Error('Allow pop-ups for this site to play this game.');
+      return;
+    }
+  }
 
   const root = $('#player-root');
   root.innerHTML = `
@@ -30,7 +44,7 @@ export async function launch(id, { onExit, onClip } = {}) {
           <button class="pc-btn" data-p="clip" title="Save the last ${state.get().settings.replaySeconds || 30} seconds (F8)"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6L20 18M8.6 16.4L20 6"/></svg></button>
           <button class="pc-btn rec" data-p="record" title="Start recording (F9)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" class="rec-dot"/></svg></button>
           <span class="pc-sep"></span>
-          ${g.source.type !== 'html' ? `
+          ${['sb3', 'scratch'].includes(g.source.type) ? `
           <button class="pc-btn flag" data-p="flag" title="Restart (green flag)"><svg viewBox="0 0 24 24"><path d="M5 21V4m0 0c4-2 7 2 11 0v9c-4 2-7-2-11 0"/></svg></button>
           <button class="pc-btn stop" data-p="stop" title="Stop"><svg viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/></svg></button>` : ''}
           <button class="pc-btn" data-p="fullscreen" title="Fullscreen (F11)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -120,7 +134,17 @@ export async function launch(id, { onExit, onClip } = {}) {
   }
 
   let blobUrl = null;
-  if (g.source.type === 'html') {
+  if (godotUrl) {
+    iframe.src = godotUrl;
+    // Godot draws to its canvas once the engine has loaded: start capturing after that.
+    iframe.addEventListener('load', () => {
+      const tries = setInterval(() => {
+        if (current?.overlay !== overlay) return clearInterval(tries);
+        const c = iframe.contentDocument?.querySelector('canvas');
+        if (c && c.width > 0 && iframe.contentWindow.Engine) { clearInterval(tries); setTimeout(() => { if (current?.overlay === overlay) startCapture(); }, 1500); }
+      }, 500);
+    }, { once: true });
+  } else if (g.source.type === 'html') {
     blobUrl = URL.createObjectURL(new Blob([data], { type: 'text/html' }));
     iframe.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-same-origin allow-popups');
     iframe.src = blobUrl;

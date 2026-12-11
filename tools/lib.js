@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const GAMES = path.join(__dirname, '..', 'app', 'games');
 const indexPath = path.join(GAMES, 'index.json');
@@ -16,6 +17,17 @@ function stampBuild(id) {
   const g = readJSON(gp);
   const src = g.source || { type: 'sb3', file: 'game.sb3' };
   if (src.type === 'scratch') { delete g.sha256; writeJSON(gp, g); return g; }
+  if (src.type === 'godot') {
+    // Files were packed by packGodot; check they're all there and refresh the totals.
+    const buildDir = path.join(dir, src.dir || 'build');
+    for (const f of src.files || []) for (const part of f.stored) {
+      if (!fs.existsSync(path.join(buildDir, part))) throw new Error(`${id}: build file missing (${path.join(src.dir || 'build', part)})`);
+    }
+    g.size = (src.files || []).reduce((a, f) => a + (f.download || f.size), 0); // download size (gzipped)
+    delete g.sha256;
+    writeJSON(gp, g);
+    return g;
+  }
   const file = path.join(dir, src.file || (src.type === 'html' ? 'index.html' : 'game.sb3'));
   if (!fs.existsSync(file)) throw new Error(`${id}: build file missing (${path.relative(process.cwd(), file)})`);
   const buf = fs.readFileSync(file);
@@ -40,4 +52,53 @@ function placeholderArt(title, accent) {
   };
 }
 
-module.exports = { GAMES, indexPath, readJSON, writeJSON, slug, stampBuild, placeholderArt };
+// ---- Godot web exports
+// A Godot "Web" export is a folder: <name>.html, .js, .wasm, .pck (+ audio worklets, icons).
+// Cloudflare serves files up to 25 MiB, and the engine .wasm alone is ~35 MB, so big files are
+// stored gzipped (about 4x smaller) and split into 20 MiB parts if still too big. The launcher
+// downloads the parts, joins and unzips them, checks each file's SHA-256 and keeps them offline.
+const PART = 20 * 1024 * 1024;
+
+function findGodotExport(dir) {
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return null;
+  const files = fs.readdirSync(dir).filter((f) => fs.statSync(path.join(dir, f)).isFile());
+  if (!files.some((f) => f.endsWith('.wasm')) || !files.some((f) => f.endsWith('.pck'))) return null;
+  const entry = files.filter((f) => /\.html?$/i.test(f))
+    .find((f) => /GODOT_CONFIG|new Engine\(/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  if (!entry) return null;
+  const html = fs.readFileSync(path.join(dir, entry), 'utf8');
+  // Threaded exports need SharedArrayBuffer (cross-origin isolation). Godot 4.0-4.2 are always threaded.
+  const threads = /GODOT_THREADS_ENABLED\s*=\s*true/.test(html) || files.some((f) => f.endsWith('.worker.js'));
+  return { dir, files, entry, threads };
+}
+
+function packGodot(srcDir, buildDir) {
+  const exp = findGodotExport(srcDir);
+  if (!exp) throw new Error(`${srcDir} is not a Godot web export (needs an .html, .wasm and .pck file)`);
+  fs.rmSync(buildDir, { recursive: true, force: true });
+  fs.mkdirSync(buildDir, { recursive: true });
+  const files = [];
+  for (const name of exp.files) {
+    if (/\.(import|zip)$/i.test(name)) continue;
+    const buf = fs.readFileSync(path.join(srcDir, name));
+    const entry = { name, size: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), stored: [] };
+    let out = buf, base = name;
+    if (buf.length > 256 * 1024) {
+      const gz = zlib.gzipSync(buf, { level: 9 });
+      if (gz.length < buf.length * 0.9) { out = gz; base = `${name}.gz`; }
+    }
+    if (out.length <= PART) {
+      fs.writeFileSync(path.join(buildDir, base), out); entry.stored.push(base);
+    } else {
+      for (let i = 0, o = 0; o < out.length; i++, o += PART) {
+        const part = `${base}.${i}`;
+        fs.writeFileSync(path.join(buildDir, part), out.subarray(o, o + PART)); entry.stored.push(part);
+      }
+    }
+    entry.download = entry.stored.reduce((a, p) => a + fs.statSync(path.join(buildDir, p)).size, 0);
+    files.push(entry);
+  }
+  return { type: 'godot', dir: 'build/', entry: exp.entry, threads: exp.threads, files };
+}
+
+module.exports = { findGodotExport, packGodot, GAMES, indexPath, readJSON, writeJSON, slug, stampBuild, placeholderArt };

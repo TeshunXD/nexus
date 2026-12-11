@@ -1,0 +1,127 @@
+{
+  "title": "Orbit Dash",
+  "tagline": "Steer a comet through a neon grid and grab every orb.",
+  "developer": "TeshunXD",
+  "releaseDate": "2026-12-11",
+  "version": "1.0.0",
+  "accent": "#ffcc33",
+  "tags": [
+    "Godot",
+    "Arcade",
+    "Single-player"
+  ],
+  "description": "A tiny arcade game made in **Godot** to show that Nexus runs Godot web exports.\n\nSteer with the arrow keys or WASD and collect the glowing orbs. Each one adds a point.\n\n## Tips\n- You drift a little, so let go early before turns\n- Clips and recordings capture the game sound too",
+  "controls": [
+    {
+      "keys": [
+        "Arrow keys",
+        "WASD"
+      ],
+      "action": "Steer"
+    }
+  ],
+  "source": {
+    "type": "godot",
+    "dir": "build/",
+    "entry": "index.html",
+    "threads": false,
+    "files": [
+      {
+        "name": "index.apple-touch-icon.png",
+        "size": 12153,
+        "sha256": "23da881fef0392ef6c3b417368502450ff17953a4b18d054beacb79433d4452a",
+        "stored": [
+          "index.apple-touch-icon.png"
+        ],
+        "download": 12153
+      },
+      {
+        "name": "index.audio.worklet.js",
+        "size": 7298,
+        "sha256": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
+        "stored": [
+          "index.audio.worklet.js"
+        ],
+        "download": 7298
+      },
+      {
+        "name": "index.html",
+        "size": 4842,
+        "sha256": "e17a6e54b41541799c9e10cc7147cb6953d01ec7b7878cafe42f6a0bf85bee6c",
+        "stored": [
+          "index.html"
+        ],
+        "download": 4842
+      },
+      {
+        "name": "index.icon.png",
+        "size": 5678,
+        "sha256": "44e7564ec837660c7e25b924d17a0375819ffad005927aeff47e310f2c727f45",
+        "stored": [
+          "index.icon.png"
+        ],
+        "download": 5678
+      },
+      {
+        "name": "index.js",
+        "size": 331495,
+        "sha256": "8b649683883a8be172e229a0479503d50cd5245ebf87aa71fda70bf720824075",
+        "stored": [
+          "index.js.gz"
+        ],
+        "download": 84773
+      },
+      {
+        "name": "index.pck",
+        "size": 4080,
+        "sha256": "818ce4c7e4e7cd7e172e0c07620baec9a22b193529402c96cef491f6c43d6925",
+        "stored": [
+          "index.pck"
+        ],
+        "download": 4080
+      },
+      {
+        "name": "index.png",
+        "size": 21443,
+        "sha256": "3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
+        "stored": [
+          "index.png"
+        ],
+        "download": 21443
+      },
+      {
+        "name": "index.wasm",
+        "size": 35376909,
+        "sha256": "fe5cebc590758c10bc4469be5a591e28edbde5ec8f458f21baeb83db50d028b9",
+        "stored": [
+          "index.wasm.gz"
+        ],
+        "download": 8066457
+      }
+    ]
+  },
+  "engine": "Godot",
+  "media": {
+    "icon": "media/icon.svg",
+    "hero": "media/hero.jpg",
+    "logo": "media/logo.svg",
+    "capsule": "media/capsule.svg",
+    "trailer": null,
+    "screenshots": [
+      "media/shot-1.jpg",
+      "media/shot-2.jpg",
+      "media/shot-3.jpg"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-11",
+      "title": "Launch",
+      "notes": [
+        "First release"
+      ]
+    }
+  ],
+  "size": 8206724
+}

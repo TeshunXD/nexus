@@ -68,6 +68,22 @@ The game can also come from somewhere else:
 - **A TurboWarp Packager HTML export:** `npm run add-game -- game.html "My Game"`
 - **A shared project on scratch.mit.edu:** `npm run add-game -- scratch:123456789 "My Game"`. The launcher downloads the project and all its assets when you install it, so it still works offline.
 
+### Godot games (website only)
+
+1. In Godot, add a **Web** export preset (**Project → Export → Add → Web**). Turn **Thread Support** off; that's the default since Godot 4.3, and Godot 3 games are fine as they are. Export to an empty folder.
+2. Run:
+
+```bash
+npm run add-game -- "C:/path/to/export-folder" "My Game"
+```
+
+The tool copies the export into `app/games/my-game/build/`. It gzips the large files; the engine goes from about 35 MB to 8 MB. Anything still over Cloudflare's 25 MB file limit is split into parts. When someone clicks Install, the launcher downloads the files, checks each one, and keeps them in the browser so the game runs offline. Clips (F8), recording (F9) and the game's sound all work.
+
+To ship an update, export again and run `npm run release -- my-game 1.1.0 "Title" "note" --file "C:/path/to/export-folder"`.
+
+- **Exports with threads** (Thread Support on, or any Godot 4.0–4.2 export) need cross-origin isolation, so they open in their own browser tab. Clips and recording don't work there, and Safari can't run them.
+- **Desktop app:** Godot games show **Play on the website** and open in the player's browser.
+
 To control how a game runs, set these in `game.json`: `"options": { "fps": 60, "turbo": false, "interpolation": true, "highQualityPen": true }` and `"stage": { "width": 480, "height": 360 }`.
 
 ## Ship an update for a game

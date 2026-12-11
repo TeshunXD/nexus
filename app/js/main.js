@@ -87,6 +87,12 @@ function gameState(id) {
 }
 
 function actionButton(g, size = 'xl') {
+  if (g.source.type === 'godot' && window.txd) {
+    // Godot games are website-only: send desktop players to the game's page in their browser.
+    const site = [].concat(catalog.config.remoteBases || [])[0];
+    return site ? `<a class="btn ${size} play" href="${esc(new URL(`#/game/${g.id}`, site).href)}" target="_blank" rel="noopener">${I.play}Play on the website</a>`
+      : `<button class="btn ${size}" disabled>Website only</button>`;
+  }
   const s = gameState(g.id);
   if (s.key === 'job') {
     const pct = s.job.total ? Math.min(100, Math.round((s.job.received / s.job.total) * 100)) : 0;
@@ -571,7 +577,7 @@ function renderGamePage(id) {
             <div><dt>Latest version</dt><dd>${esc(g.version)}</dd></div>
             ${inst.isInstalled(id) ? `<div><dt>Installed</dt><dd>${esc(inst.installedVersion(id))}</dd></div>` : ''}
             <div><dt>Download size</dt><dd>${formatBytes(g.size)}</dd></div>
-            <div><dt>Made with</dt><dd>${esc(g.engine || (g.source.type === 'html' ? 'TurboWarp Packager' : 'Scratch / TurboWarp'))}</dd></div>
+            <div><dt>Made with</dt><dd>${esc(g.engine || (g.source.type === 'godot' ? 'Godot' : g.source.type === 'html' ? 'TurboWarp Packager' : 'Scratch / TurboWarp'))}</dd></div>
             ${st.playtime ? `<div><dt>Your play time</dt><dd>${formatDuration(st.playtime)}</dd></div>` : ''}
           </dl>
         </div>
@@ -1004,5 +1010,5 @@ inst.events.on('failed', (j) => j.state === 'error' && toast(`<b>${esc(j.title)}
   setInterval(() => checkForUpdates(), Math.max(1, cfg.updateCheckMinutes || 15) * 60e3);
   window.txd?.onAppUpdate?.((msg) => toast(esc(msg.text), { icon: I.update, kind: msg.kind || '', timeout: 8000,
     action: msg.ready ? { label: 'Restart', run: () => window.txd.installAppUpdate() } : null }));
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && window.isSecureContext && !window.txd) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
