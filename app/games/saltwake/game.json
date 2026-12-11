@@ -1,0 +1,185 @@
+{
+  "title": "Saltwake",
+  "tagline": "Build a raft. Outlast the sea.",
+  "developer": "TeshunXD",
+  "releaseDate": "2026-12-11",
+  "version": "0.3.0",
+  "accent": "#2fa9ad",
+  "tags": [
+    "Survival",
+    "Crafting",
+    "3D",
+    "Single-player",
+    "Godot"
+  ],
+  "description": "You wake up on four planks in open water.\n\nHook floating driftwood, fronds and barrels, grow your raft tile by tile, and craft a **Sun Still** for fresh water and a **Clay Grill** for fish. Drifting islands hide palms, stone and supply crates. And something with a fin keeps circling.\n\n## Features\n- Full 3D ocean with day and night\n- Build, repair and defend your raft\n- Crafting, stations, islands and a hungry shark\n- Three difficulties and multiple save slots\n\nMade with Godot 4.8. Install once (about 29 MB) and it plays offline.",
+  "controls": [
+    {
+      "keys": [
+        "W",
+        "A",
+        "S",
+        "D"
+      ],
+      "action": "Move / swim"
+    },
+    {
+      "keys": [
+        "Shift"
+      ],
+      "action": "Sprint"
+    },
+    {
+      "keys": [
+        "LMB"
+      ],
+      "action": "Use item (hold to throw hook)"
+    },
+    {
+      "keys": [
+        "RMB"
+      ],
+      "action": "Drag to turn camera"
+    },
+    {
+      "keys": [
+        "E"
+      ],
+      "action": "Interact"
+    },
+    {
+      "keys": [
+        "Tab"
+      ],
+      "action": "Crafting & backpack"
+    },
+    {
+      "keys": [
+        "1",
+        "9"
+      ],
+      "action": "Hotbar"
+    },
+    {
+      "keys": [
+        "Esc"
+      ],
+      "action": "Pause"
+    }
+  ],
+  "source": {
+    "type": "godot",
+    "dir": "build/",
+    "entry": "index.html",
+    "threads": false,
+    "files": [
+      {
+        "name": "index.apple-touch-icon.png",
+        "size": 11928,
+        "sha256": "4de9a93ef69d22e5c3640579404e2fdddb14008c73d8120268ab0dcf999afc45",
+        "stored": [
+          "index.apple-touch-icon.png"
+        ],
+        "download": 11928
+      },
+      {
+        "name": "index.audio.position.worklet.js",
+        "size": 2968,
+        "sha256": "9563a71ccf01e408b2ca37f5a0c9945a49f03c24971c3c7b88bc0c8f047a74a9",
+        "stored": [
+          "index.audio.position.worklet.js"
+        ],
+        "download": 2968
+      },
+      {
+        "name": "index.audio.worklet.js",
+        "size": 7298,
+        "sha256": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
+        "stored": [
+          "index.audio.worklet.js"
+        ],
+        "download": 7298
+      },
+      {
+        "name": "index.html",
+        "size": 2319,
+        "sha256": "87a1907b8ce1716f97726e706ecd07ffc4facaadbb8e1f442c2320ae73a23f0b",
+        "stored": [
+          "index.html"
+        ],
+        "download": 2319
+      },
+      {
+        "name": "index.icon.png",
+        "size": 5687,
+        "sha256": "bf68dd0bf74c96e995192784d2d58b5c5bb9683edba834184048284b5ff634a4",
+        "stored": [
+          "index.icon.png"
+        ],
+        "download": 5687
+      },
+      {
+        "name": "index.js",
+        "size": 282807,
+        "sha256": "c430d0e8fbfdbb756b1809ef7b5bb5a3131325ed100bd23c8ff9f353129bbd16",
+        "stored": [
+          "index.js.gz"
+        ],
+        "download": 70368
+      },
+      {
+        "name": "index.pck",
+        "size": 23653428,
+        "sha256": "f7b2a7decb1681a166776f2fca352488ae787b1c29f5d97869542a7ccf8407c1",
+        "stored": [
+          "index.pck.gz"
+        ],
+        "download": 19086439
+      },
+      {
+        "name": "index.png",
+        "size": 21443,
+        "sha256": "3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
+        "stored": [
+          "index.png"
+        ],
+        "download": 21443
+      },
+      {
+        "name": "index.wasm",
+        "size": 32012415,
+        "sha256": "ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0",
+        "stored": [
+          "index.wasm.gz"
+        ],
+        "download": 9620207
+      }
+    ]
+  },
+  "engine": "Godot 4",
+  "media": {
+    "icon": "media/icon.png",
+    "hero": "media/hero.jpg",
+    "logo": "media/logo.png",
+    "capsule": "media/capsule.jpg",
+    "screenshots": [
+      "media/shot-1.png",
+      "media/shot-2.png",
+      "media/shot-3.png"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.3.0",
+      "date": "2026-12-11",
+      "title": "First voyage",
+      "notes": [
+        "Raft building, hook, crafting and stations",
+        "Drifting islands with palms and rocks",
+        "Shark that hunts swimmers and chews the raft",
+        "New menus, save slots and backpack"
+      ]
+    }
+  ],
+  "size": 28828657
+}

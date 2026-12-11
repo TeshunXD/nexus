@@ -48,7 +48,7 @@ export async function launch(id, { onExit, onClip } = {}) {
           <button class="pc-btn flag" data-p="flag" title="Restart (green flag)"><svg viewBox="0 0 24 24"><path d="M5 21V4m0 0c4-2 7 2 11 0v9c-4 2-7-2-11 0"/></svg></button>
           <button class="pc-btn stop" data-p="stop" title="Stop"><svg viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/></svg></button>` : ''}
           <button class="pc-btn" data-p="fullscreen" title="Fullscreen (F11)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-          <button class="pc-btn close" data-p="close" title="Exit game (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <button class="pc-btn close" data-p="close" title="Exit game${godotUrl ? '' : ' (Esc)'}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
       </div>
       <div class="player-flash" aria-live="polite"></div>
@@ -174,7 +174,9 @@ export async function launch(id, { onExit, onClip } = {}) {
   };
   document.addEventListener('keydown', onKey);
   // the game frame has focus while playing: listen there too (same origin)
-  iframe.addEventListener('load', () => { try { iframe.contentWindow.addEventListener('keydown', onKey); } catch {} });
+  // Godot games often use Esc themselves (pause menus), so inside those Esc stays with the game.
+  const onGameKey = (e) => { if (!(e.key === 'Escape' && godotUrl)) onKey(e); };
+  iframe.addEventListener('load', () => { try { iframe.contentWindow.addEventListener('keydown', onGameKey); } catch {} });
 
   current = { id, overlay, startedAt, cleanup: () => {
     clearInterval(recTick);

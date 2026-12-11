@@ -1,5 +1,6 @@
 {
   "featured": [
+    "saltwake",
     "star-catcher",
     "neon-bounce",
     "cosmic-painter"
@@ -8,6 +9,7 @@
     "star-catcher",
     "neon-bounce",
     "cosmic-painter",
-    "orbit-dash"
+    "orbit-dash",
+    "saltwake"
   ]
 }
