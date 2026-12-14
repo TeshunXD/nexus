@@ -127,7 +127,14 @@ async function run(job) {
 
   let data;
   if (g.source.type === 'scratch') data = await downloadScratchProject(g.source.projectId, job);
-  else data = await download(`${g.source.url}${g.source.url.includes('?') ? '&' : '?'}v=${encodeURIComponent(g.version)}`, job);
+  else if (g.source.parts?.length) {
+    // Big builds are stored in parts (see tools/lib.js): download them in order and join.
+    job._multi = true;
+    job.total = g.size || 0;
+    const bufs = [];
+    for (const p of g.source.parts) bufs.push(await download(`${new URL(p, g.source.url)}?v=${encodeURIComponent(g.version)}`, job, { countTowardsTotal: false }));
+    data = await new Blob(bufs).arrayBuffer();
+  } else data = await download(`${g.source.url}${g.source.url.includes('?') ? '&' : '?'}v=${encodeURIComponent(g.version)}`, job);
 
   job.state = 'verifying';
   events.emit('change');

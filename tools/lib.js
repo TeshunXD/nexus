@@ -6,6 +6,7 @@ const zlib = require('zlib');
 const GAMES = path.join(__dirname, '..', 'app', 'games');
 const indexPath = path.join(GAMES, 'index.json');
 
+const PART = 20 * 1024 * 1024;
 const readJSON = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const writeJSON = (p, o) => fs.writeFileSync(p, JSON.stringify(o, null, 2) + '\n');
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-') || 'game';
@@ -29,8 +30,28 @@ function stampBuild(id) {
     return g;
   }
   const file = path.join(dir, src.file || (src.type === 'html' ? 'index.html' : 'game.sb3'));
-  if (!fs.existsSync(file)) throw new Error(`${id}: build file missing (${path.relative(process.cwd(), file)})`);
-  const buf = fs.readFileSync(file);
+  let buf;
+  if (fs.existsSync(file)) {
+    buf = fs.readFileSync(file);
+    // Cloudflare serves files up to 25 MiB: store big builds as 20 MiB parts (game.sb3.0, .1, ...).
+    for (const old of src.parts || []) fs.rmSync(path.join(dir, old), { force: true });
+    delete src.parts;
+    if (buf.length > PART) {
+      src.parts = [];
+      for (let i = 0, o = 0; o < buf.length; i++, o += PART) {
+        const part = `${path.basename(file)}.${i}`;
+        fs.writeFileSync(path.join(dir, part), buf.subarray(o, o + PART));
+        src.parts.push(part);
+      }
+      fs.rmSync(file);
+      g.source = src;
+    }
+  } else if (src.parts?.length) {
+    buf = Buffer.concat(src.parts.map((p) => {
+      if (!fs.existsSync(path.join(dir, p))) throw new Error(`${id}: build part missing (${p})`);
+      return fs.readFileSync(path.join(dir, p));
+    }));
+  } else throw new Error(`${id}: build file missing (${path.relative(process.cwd(), file)})`);
   g.size = buf.length;
   g.sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   writeJSON(gp, g);
@@ -57,7 +78,6 @@ function placeholderArt(title, accent) {
 // Cloudflare serves files up to 25 MiB, and the engine .wasm alone is ~35 MB, so big files are
 // stored gzipped (about 4x smaller) and split into 20 MiB parts if still too big. The launcher
 // downloads the parts, joins and unzips them, checks each file's SHA-256 and keeps them offline.
-const PART = 20 * 1024 * 1024;
 
 function findGodotExport(dir) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return null;

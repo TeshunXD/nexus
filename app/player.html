@@ -60,6 +60,12 @@
     );
 
     const vm = scaffolding.vm;
+    // Custom extensions inside the project only load if the game's game.json allows it
+    // ("options": { "customExtensions": true }). They run with full access, like TurboWarp Packager.
+    if (options.customExtensions && vm.securityManager) {
+      vm.securityManager.canLoadExtensionFromProject = () => true;
+      vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    }
     vm.setFramerate(options.fps || 30);
     vm.setTurboMode(!!options.turbo);
     vm.setInterpolation(!!options.interpolation);

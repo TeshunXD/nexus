@@ -1,5 +1,6 @@
 {
   "featured": [
+    "stonehold",
     "saltwake",
     "star-catcher",
     "neon-bounce",
@@ -10,6 +11,7 @@
     "neon-bounce",
     "cosmic-painter",
     "orbit-dash",
-    "saltwake"
+    "saltwake",
+    "stonehold"
   ]
 }

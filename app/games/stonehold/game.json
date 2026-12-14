@@ -1,0 +1,84 @@
+{
+  "title": "Stonehold",
+  "tagline": "A tale of the north.",
+  "developer": "Jockstar Games",
+  "releaseDate": "2026-12-14",
+  "version": "0.3.0",
+  "accent": "#9aa7b4",
+  "tags": [
+    "Adventure",
+    "Story",
+    "Fantasy",
+    "Single-player"
+  ],
+  "description": "**Chapter I.** A wagon on a misty mountain road, a dragon, and a north that has heard the rumors.\n\nMeet the people of Brookmere, run errands, and find out what happened on the road. Made in TurboWarp with the custom Stonehold Engine.",
+  "controls": [
+    {
+      "keys": [
+        "↑",
+        "↓"
+      ],
+      "action": "Choose"
+    },
+    {
+      "keys": [
+        "Enter"
+      ],
+      "action": "Confirm"
+    },
+    {
+      "keys": [
+        "Tab"
+      ],
+      "action": "Skip intro"
+    }
+  ],
+  "source": {
+    "type": "sb3",
+    "file": "game.sb3",
+    "parts": [
+      "game.sb3.0",
+      "game.sb3.1",
+      "game.sb3.2"
+    ]
+  },
+  "options": {
+    "fps": 30,
+    "turbo": false,
+    "interpolation": false,
+    "highQualityPen": true,
+    "maxClones": 300,
+    "miscLimits": false,
+    "fencing": false,
+    "customExtensions": true
+  },
+  "stage": {
+    "width": 640,
+    "height": 480
+  },
+  "media": {
+    "icon": "media/icon.png",
+    "hero": "media/hero.jpg",
+    "logo": null,
+    "capsule": "media/capsule.jpg",
+    "trailer": null,
+    "screenshots": [
+      "media/shot-1.jpg",
+      "media/shot-2.jpg",
+      "media/shot-3.jpg"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.3.0",
+      "date": "2026-12-14",
+      "title": "Chapter I",
+      "notes": [
+        "First release on Nexus"
+      ]
+    }
+  ],
+  "size": 58659727,
+  "sha256": "2ebf205a78779bd4e30700c36bdc9e7c2d5a35734f8c051f7bd2d25a6fa72dba",
+  "engine": "TurboWarp (Stonehold Engine)"
+}

@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (/\/games\/[^/]+\/build\//.test(url.pathname)) return; // Godot game downloads: stored by the installer
-  if (/\.(sb3|webm|mp4)$/.test(url.pathname)) return; // large files: never cache here
+  if (/\.(sb3|webm|mp4)(\.\d+)?$/.test(url.pathname)) return; // large files: never cache here
   if (url.pathname.includes('/api/')) return;           // account data: always live, never cached
   e.respondWith(fetch(e.request).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
